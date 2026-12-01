@@ -6,25 +6,34 @@ const { spawn } = require('child_process');
 const extract = require('extract-zip');
 const { latestAsset } = require('./catalog');
 
-// signal: optional AbortSignal; aborting rejects with an error whose name is 'AbortError'.
-function download(url, dest, onProgress = () => {}, hops = 0, signal) {
+const abortError = () => Object.assign(new Error('Download cancelled'), { name: 'AbortError' });
+
+// Download url to dest. Resumes from dest's current size when `resume` is set and the server
+// supports ranges (206); otherwise starts over. onProgress(fraction, gotBytes, totalBytes).
+function download(url, dest, onProgress = () => {}, hops = 0, signal, resume = false) {
   return new Promise((resolve, reject) => {
-    if (signal && signal.aborted) return reject(Object.assign(new Error('Download cancelled'), { name: 'AbortError' }));
-    const req = https.get(url, { headers: { 'User-Agent': 'meraki-launcher' }, signal }, (res) => {
+    if (signal && signal.aborted) return reject(abortError());
+    const offset = resume && fs.existsSync(dest) ? fs.statSync(dest).size : 0;
+    const headers = { 'User-Agent': 'meraki-launcher' };
+    if (offset) headers.Range = `bytes=${offset}-`;
+    const req = https.get(url, { headers, signal }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 5) {
-        res.resume(); return resolve(download(res.headers.location, dest, onProgress, hops + 1, signal));
+        res.resume(); return resolve(download(res.headers.location, dest, onProgress, hops + 1, signal, resume));
       }
-      if (res.statusCode !== 200) { res.resume(); return reject(new Error(`Download failed (HTTP ${res.statusCode})`)); }
-      const total = +res.headers['content-length'] || 0; let got = 0;
-      const out = fs.createWriteStream(dest);
+      if (res.statusCode === 416 && offset) { res.resume(); fs.rmSync(dest, { force: true }); return resolve(download(url, dest, onProgress, hops, signal, false)); }
+      if (res.statusCode !== 200 && res.statusCode !== 206) { res.resume(); return reject(new Error(`Download failed (HTTP ${res.statusCode})`)); }
+      const partial = res.statusCode === 206;
+      const start = partial ? offset : 0;
+      const total = (+res.headers['content-length'] || 0) + start; let got = start;
+      const out = fs.createWriteStream(dest, { flags: partial ? 'a' : 'w' });
       res.on('data', (c) => { got += c.length; onProgress(total ? got / total : -1, got, total); });
       res.on('error', reject);
       res.pipe(out);
       out.on('finish', () => out.close(() => (total && got !== total ? reject(new Error('Download was cut short')) : resolve(got))));
       out.on('error', reject);
-      res.on('aborted', () => reject(Object.assign(new Error('Download cancelled'), { name: 'AbortError' })));
+      res.on('aborted', () => reject(abortError()));
     });
-    req.on('error', (e) => reject(e.name === 'AbortError' ? Object.assign(new Error('Download cancelled'), { name: 'AbortError' }) : e));
+    req.on('error', (e) => reject(e.name === 'AbortError' ? abortError() : e));
   });
 }
 
@@ -65,16 +74,29 @@ function scriptCommand(target, args, interpreter) {
   return [target, args, {}];
 }
 
-async function installBuild(build, buildsDir, onProgress, signal) {
-  const asset = await latestAsset(build);
+// Install the newest release of a build. opts:
+//   signal      AbortSignal to cancel/pause
+//   asset       a pre-resolved asset (from latestAsset) so a resumed download fetches the same file
+//   keepPartial keep the .part file when aborted, so a later call with the same asset resumes
+//   onPhase     called with 'downloading' | 'extracting' | 'checking'
+async function installBuild(build, buildsDir, onProgress, signalOrOpts) {
+  const opts = signalOrOpts && typeof signalOrOpts.aborted === 'boolean' ? { signal: signalOrOpts } : (signalOrOpts || {});
+  const phase = opts.onPhase || (() => {});
+  const asset = opts.asset || await latestAsset(build);
   const root = path.join(buildsDir, build.id);
   const dir = path.join(root, asset.tag);
   const staging = dir + '.partial';
-  fs.rmSync(staging, { recursive: true, force: true });
-  fs.mkdirSync(staging, { recursive: true });
+  fs.mkdirSync(root, { recursive: true });
   const file = path.join(root, asset.name + '.part');
+  // Drop partial downloads of other versions.
+  for (const f of fs.readdirSync(root)) if (f.endsWith('.part') && path.join(root, f) !== file) fs.rmSync(path.join(root, f), { force: true });
+  let keep = false;
   try {
-    await download(asset.url, file, onProgress, 0, signal);
+    phase('downloading');
+    await download(asset.url, file, onProgress, 0, opts.signal, true);
+    phase('extracting');
+    fs.rmSync(staging, { recursive: true, force: true });
+    fs.mkdirSync(staging, { recursive: true });
     if (/[.]zip$/i.test(asset.name)) {
       await extract(file, { dir: staging });
       // Zips that wrap everything in one folder (source zips, some releases): flatten it.
@@ -90,6 +112,7 @@ async function installBuild(build, buildsDir, onProgress, signal) {
     if (process.platform !== 'win32') {
       for (const f of fs.readdirSync(staging)) if (/[.](sh|AppImage)$|^[^.]+$/.test(f)) try { fs.chmodSync(path.join(staging, f), 0o755); } catch {}
     }
+    phase('checking');
     const target = findLaunchTarget(staging, (build.launch || {})[process.platform] || '');
     if (!target) throw new Error(`Downloaded package has no ${(build.launch || {})[process.platform]}`);
     fs.rmSync(dir, { recursive: true, force: true });
@@ -98,10 +121,11 @@ async function installBuild(build, buildsDir, onProgress, signal) {
     for (const f of fs.readdirSync(root)) if (f !== asset.tag) fs.rmSync(path.join(root, f), { recursive: true, force: true });
     return { tag: asset.tag, dir, at: Date.now(), setupDone: !build.setup, size: dirSize(dir) };
   } catch (e) {
+    keep = opts.keepPartial && e.name === 'AbortError';
     fs.rmSync(staging, { recursive: true, force: true });
     throw e;
   } finally {
-    fs.rmSync(file, { force: true });
+    if (!keep) fs.rmSync(file, { force: true });
   }
 }
 

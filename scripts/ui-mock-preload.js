@@ -12,7 +12,7 @@ sessions.push({ id: 'victory-hydra', tag: 'stage16', start: now - 2 * 3600e3, se
 const state = {
   gameDir: 'C:\\Games\\Title', gameCheck: { config: true, title: true, common: true, levels: true, audio: true },
   installed: { victory: { tag: 'build-6', dir: 'x', size: 6.4e6 }, 'victory-amd': { tag: 'v2026.11.30.8', dir: 'x', size: 1.05e8 }, 'victory-hydra': { tag: 'stage15', dir: 'x', size: 1.3e7 } },
-  updates: { 'victory-hydra': 'stage16' },
+  updates: { 'victory-hydra': { tag: 'stage16', from: 'stage15', page: 'https://github.com/ToLIManl/VIctory-Hydra/releases/tag/stage16', date: new Date(Date.now() - 5 * 3600e3).toISOString(), size: 13.5e6 }, victory: { tag: 'build-7', from: 'build-6', page: 'https://github.com/Burger-tech/Meraki/releases', date: new Date(Date.now() - 26 * 3600e3).toISOString(), size: 6.4e6 } }, updatesCheckedAt: Date.now() - 4 * 60e3,
   playtime: { victory: 13200, 'victory-amd': 15000, meraki: 1800 }, sessions,
   perf: { victory: { medianFps: 28.4, lowFps: 22.7, medianMs: 35.2, at: now, tag: 'build-6', console: 'series-x', renderer: 'hardware' },
     'victory-amd': { medianFps: 31.2, lowFps: 25.0, medianMs: 32.1, at: now, tag: 'v2026.11.30.8', console: 'series-x', renderer: 'hardware' },
@@ -32,6 +32,9 @@ contextBridge.exposeInMainWorld('meraki', {
   previewLaunch: (b) => { const env = {}; const args = S.apply(b, (b.launch.args || []).map((a) => a.replace('${titleExe}', '<game exe>')), env, S.effective(S.DEFAULTS, state.buildSettings[b.id])); return ok({ cli: S.usesVictoryCli(b), command: [b.launch.win32, ...args].join(' '), env }); },
   getTelemetry: () => ok({ asked: process.env.MOCK_ASKED === '1', enabled: false, queued: 0, configured: false, sample: { v: 1, build: { id: 'example-build' }, perf: { medianFps: 30 } } }),
   setTelemetry: ok,
+  downloads: () => ok({ active: [{ id: 'victory-unified', name: 'VIctory Unified', kind: 'install', status: 'downloading', p: 0.57, got: 14e6, total: 24.5e6, rate: 6.2e6, tag: '5.0.2' }, { id: 'victory-rx580', name: 'VIctory RX 580 (Old Wolf)', kind: 'install', status: 'paused', p: 0.31, got: 38e6, total: 124e6, tag: 'v0.2.4' }],
+    history: [{ id: 'victory-amd', name: 'VIctory AMD', kind: 'install', status: 'done', tag: 'v2026.11.30.8', total: 105e6, secs: 4, endedAt: Date.now() - 3600e3 }, { id: 'el1xr', name: 'El1xr', kind: 'install', status: 'failed', tag: 'v0.1.2', error: 'Download failed (HTTP 502)', total: 0, secs: 2, endedAt: Date.now() - 7200e3 }] }),
+  pauseDownload: ok, resumeDownload: ok, retryDownload: ok, clearDownloads: ok, onDownloads: () => {}, onUpdates: () => {}, onInstalled: () => {},
   lookupRepo: () => ok({ name: 'ScarlettPort', description: 'Native PC port layer for an Xbox Series X|S title.', stars: 1896, release: { tag: 'v0.6.0', prerelease: false, assets: [{ name: 'ScarlettPort-v0.6.0-win64.zip', size: 16e6 }, { name: 'SHA256SUMS.txt', size: 300 }] } }), preflight: () => ok([]),
   checkUpdate: () => ok({ available: false, dev: true, current: '0.1.0' }), applyUpdate: ok,
   onProgress: () => {}, onRunning: () => {},

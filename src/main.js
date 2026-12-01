@@ -166,24 +166,27 @@ ipcMain.handle('game:pick', async () => {
   return { dir, check };
 });
 
-const installing = new Map(); // build id -> AbortController
-ipcMain.handle('build:install', async (_e, build) => {
-  if (installing.has(build.id)) throw new Error('Already downloading');
-  if (children.has(build.id)) throw new Error('Close the game before updating');
-  const ctl = new AbortController();
-  installing.set(build.id, ctl);
-  try {
-    let last = 0;
-    const inst = await B.installBuild(build, BUILDS_DIR, (p, got, total) => {
-      const now = Date.now(); if (now - last < 100 && p < 1) return; last = now; // ~10 updates/s is plenty
-      send('progress', { id: build.id, p, got, total });
-    }, ctl.signal);
-    const s = readState(); s.installed[build.id] = inst; if (s.updates) delete s.updates[build.id]; writeState(s);
-    return inst;
-  } finally { installing.delete(build.id); }
+// ---------- download manager ----------
+const { DownloadManager } = require('./downloads');
+const dm = new DownloadManager({ buildsDir: BUILDS_DIR, concurrency: 2, history: readState().downloads || [] });
+dm.on('change', (list) => send('downloads', list));
+dm.on('installed', (build, inst) => {
+  const s = readState(); s.installed[build.id] = inst; if (s.updates) delete s.updates[build.id]; writeState(s);
+  send('installed', { id: build.id, inst });
 });
+let saveHist;
+dm.on('change', () => { clearTimeout(saveHist); saveHist = setTimeout(() => { const s = readState(); s.downloads = dm.history; writeState(s); }, 500); });
 
-ipcMain.handle('build:cancel', (_e, id) => { const c = installing.get(id); if (c) c.abort(); return !!c; });
+ipcMain.handle('build:install', async (_e, build) => {
+  if (children.has(build.id)) throw new Error('Close the game before updating');
+  return dm.enqueue(build, readState().installed[build.id] ? 'update' : 'install');
+});
+ipcMain.handle('build:cancel', (_e, id) => { dm.cancel(id); return true; });
+ipcMain.handle('dl:list', () => dm.list());
+ipcMain.handle('dl:pause', (_e, id) => dm.pause(id));
+ipcMain.handle('dl:resume', (_e, id) => dm.resume(id));
+ipcMain.handle('dl:retry', (_e, id) => { const p = dm.retry(id); if (p) p.catch(() => {}); return !!p; });
+ipcMain.handle('dl:clear', () => dm.clearHistory());
 
 ipcMain.handle('build:uninstall', (_e, id) => {
   if (children.has(id)) throw new Error('Close the game first');
@@ -192,15 +195,30 @@ ipcMain.handle('build:uninstall', (_e, id) => {
   delete s.installed[id]; writeState(s); return true;
 });
 
-// Compare installed versions with the newest releases (runs in the background at startup).
-ipcMain.handle('build:checkUpdates', async (_e, builds) => {
+// Compare installed versions with the newest release (or newest commit, for source builds).
+// Runs at startup and every 30 minutes; with auto-update on, idle builds update themselves.
+let lastCatalog = [];
+async function checkUpdates(builds) {
+  if (builds && builds.length) lastCatalog = builds;
   const s = readState(); const updates = {};
-  await Promise.all(builds.filter((b) => s.installed[b.id] && !b.source).map(async (b) => {
-    try { const a = await latestAsset(b); if (a.tag !== s.installed[b.id].tag) updates[b.id] = a.tag; } catch {}
+  await Promise.all(lastCatalog.filter((b) => s.installed[b.id]).map(async (b) => {
+    try {
+      const a = await latestAsset(b);
+      if (a.tag !== s.installed[b.id].tag) updates[b.id] = { tag: a.tag, from: s.installed[b.id].tag, page: a.page, date: a.date, size: a.size || null, source: !!b.source };
+    } catch {}
   }));
-  const st = readState(); st.updates = updates; writeState(st);
+  const st = readState(); st.updates = updates; st.updatesCheckedAt = Date.now(); writeState(st);
+  send('updates', updates);
+  if (S.effective(st.settings).autoUpdate) {
+    for (const id of Object.keys(updates)) {
+      const b = lastCatalog.find((x) => x.id === id);
+      if (b && !b.source && !children.has(id) && !dm.isBusy(id)) dm.enqueue(b, 'update').catch(() => {});
+    }
+  }
   return updates;
-});
+}
+ipcMain.handle('build:checkUpdates', (_e, builds) => checkUpdates(builds));
+setInterval(() => { if (lastCatalog.length && S.effective(readState().settings).checkUpdates) checkUpdates().catch(() => {}); }, 30 * 60 * 1000);
 
 ipcMain.handle('build:launch', async (_e, build, opts = {}) => {
   const bench = Math.max(0, Math.min(600, Number(opts.benchmarkSecs) || 0));

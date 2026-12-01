@@ -78,14 +78,15 @@ async function latestAsset(build, token) {
     const repo = await getJSON(`https://api.github.com/repos/${build.repo}`, token);
     const head = await getJSON(`https://api.github.com/repos/${build.repo}/commits/${repo.default_branch}`, token);
     const sha = head.sha.slice(0, 7);
-    return { tag: `src-${sha}`, name: `${build.id}-${sha}.zip`, url: `https://codeload.github.com/${build.repo}/zip/${head.sha}`, source: true };
+    return { tag: `src-${sha}`, name: `${build.id}-${sha}.zip`, url: `https://codeload.github.com/${build.repo}/zip/${head.sha}`, source: true,
+      page: `https://github.com/${build.repo}/commits/${repo.default_branch}`, date: head.commit && head.commit.committer && head.commit.committer.date };
   }
   const rels = await getJSON(`https://api.github.com/repos/${build.repo}/releases?per_page=30`, token);
   const pat = typeof build.assetPattern === 'object' ? build.assetPattern[process.platform] : build.assetPattern;
   const re = new RegExp(pat || '[.]zip$', 'i');
   for (const rel of rels.filter((r) => !r.draft && (build.prerelease || !r.prerelease))) {
     const asset = (rel.assets || []).find((a) => re.test(a.name));
-    if (asset) return { tag: rel.tag_name, name: asset.name, url: asset.browser_download_url, id: asset.id };
+    if (asset) return { tag: rel.tag_name, name: asset.name, url: asset.browser_download_url, id: asset.id, size: asset.size, page: rel.html_url, date: rel.published_at };
   }
   throw new Error(`${build.repo} has no release with a binary matching ${build.assetPattern} yet`);
 }

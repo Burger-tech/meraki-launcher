@@ -32,6 +32,10 @@
           <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>
           <span>Installed</span><span id="countInstalled" class="count"></span>
         </button>
+        <button class="nav" data-view="downloads">
+          <svg viewBox="0 0 24 24"><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/><path d="M12 4v10m0 0l-4-4m4 4l4-4"/><path d="M8 4h8" opacity=".5"/></svg>
+          <span>Downloads</span><span id="countDownloads" class="count"></span>
+        </button>
       </div>
 
       <div class="group">
@@ -95,6 +99,11 @@
       </section>
       <section id="view-system" class="view hidden"><div class="eyebrow">Hardware scan</div><h1>My system</h1><div id="sys" class="stats"></div></section>
       <section id="view-playtime" class="view hidden"><div class="eyebrow">Your sessions</div><h1>Playtime</h1><div id="pt"></div></section>
+      <section id="view-downloads" class="view hidden">
+        <div class="eyebrow">Download manager</div>
+        <h1>Downloads &amp; updates</h1>
+        <div id="dlView"></div>
+      </section>
       <section id="view-settings" class="view hidden">
         <div class="eyebrow">Applies to every build</div>
         <div class="title-row"><h1>Game settings</h1><button id="resetSettings" class="ghost">Reset to defaults</button></div>
@@ -153,6 +162,7 @@
   <script src="app.js"></script>
   <script src="settings-ui.js"></script>
   <script src="telemetry-ui.js"></script>
+  <script src="downloads-ui.js"></script>
   <script src="keys.js"></script>
 </body>
 </html>

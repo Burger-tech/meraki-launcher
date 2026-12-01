@@ -10,8 +10,13 @@ const { scoreBuild } = require('../src/catalog');
 const catalog = require('../catalog.json');
 
 let n = 0, failed = 0;
+const pending = [];
 function test(name, fn) {
-  try { fn(); n++; } catch (e) { failed++; console.error(`FAIL ${name}\n  ${e.message}`); }
+  const fail = (e) => { failed++; console.error(`FAIL ${name}\n  ${e.message}`); };
+  try {
+    const r = fn();
+    if (r && typeof r.then === 'function') pending.push(r.then(() => n++, fail)); else n++;
+  } catch (e) { fail(e); }
 }
 const byId = (id) => catalog.builds.find((b) => b.id === id);
 
@@ -141,12 +146,48 @@ test('readiness: resolution never exceeds the display', () => {
   assert.strictEqual(R.recommend({ vramGB: 16, ramGB: 32, display: { width: 1920, height: 1080 } }).resolution, '1920x1080');
 });
 
+// ---- download manager (fake installer: fast, offline) ----
+test('downloads: concurrency, pause/resume, cancel, failure, retry, de-dup', async () => {
+  const { DownloadManager } = require('../src/downloads');
+  const fakeInstall = (b, dir, onP, opts) => new Promise((res, rej) => {
+    let got = 0; const total = 1000;
+    const t = setInterval(() => {
+      if (opts.signal.aborted) { clearInterval(t); return rej(Object.assign(new Error('x'), { name: 'AbortError' })); }
+      got += 100; onP(got / total, got, total);
+      if (b.fail && got >= 300) { clearInterval(t); return rej(new Error('boom')); }
+      if (got >= total) { clearInterval(t); res({ tag: 'v1', dir: 'x' }); }
+    }, 10);
+    opts.signal.addEventListener('abort', () => {});
+  });
+    const m = new DownloadManager({ buildsDir: '.', concurrency: 2, install: fakeInstall, resolve: async () => ({ tag: 'v1', name: 'a.zip' }) });
+  const mk = (id, extra = {}) => ({ id, name: id, ...extra });
+    const pa = m.enqueue(mk('a')), pb = m.enqueue(mk('b')), pc = m.enqueue(mk('c'));
+    await new Promise((r) => setTimeout(r, 30));
+    const st = Object.fromEntries(m.list().active.map((x) => [x.id, x.status]));
+    assert.strictEqual(st.c, 'queued', 'third waits (concurrency 2)');
+    m.pause('a'); await new Promise((r) => setTimeout(r, 30));
+    assert.strictEqual(m.list().active.find((x) => x.id === 'a').status, 'paused');
+    m.resume('a');
+    m.cancel('b');
+    await assert.rejects(pb, /cancelled/);
+    await pa; await pc;
+    const pf = m.enqueue(mk('f', { fail: true }));
+    await assert.rejects(pf, /boom/);
+    const h = Object.fromEntries(m.history.map((x) => [x.id, x.status]));
+    assert.deepStrictEqual(h, { a: 'done', b: 'cancelled', c: 'done', f: 'failed' });
+    const again = m.retry('f'); assert.ok(again); await assert.rejects(again, /boom/);
+    // same build queued twice -> one job
+    const p1 = m.enqueue(mk('d')), p2 = m.enqueue(mk('d'));
+    assert.strictEqual(m.list().active.filter((x) => x.id === 'd').length, 1);
+    await Promise.all([p1, p2]);
+  });
+
 // ---- catalog ----
 test('catalog: every build has a launch file for each platform it lists', () => {
   for (const b of catalog.builds) for (const p of b.platforms) assert.ok((b.launch || {})[p], `${b.id} ${p}`);
 });
 
-setTimeout(() => {
+Promise.all(pending).then(() => {
   console.log(`${n} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
-}, 50);
+});

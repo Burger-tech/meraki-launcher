@@ -12,6 +12,7 @@ const DEFAULTS = {
   extraEnv: '',            // KEY=VALUE per line
   minimizeOnPlay: true,    // launcher behaviour
   checkUpdates: true,
+  autoUpdate: false,       // install updates for idle, release-based builds automatically
 };
 const GAME_KEYS = ['console', 'renderer', 'resolution', 'fullscreen', 'rayTracing', 'fpsOverlay', 'extraArgs', 'extraEnv'];
 

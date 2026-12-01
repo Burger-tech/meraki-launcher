@@ -21,7 +21,8 @@ const FIELDS = [
   { key: 'extraEnv', type: 'area', label: 'Environment variables', placeholder: 'One per line, e.g.\nVICTORY_LOG=debug' },
   { section: 'Launcher', global: true },
   { key: 'minimizeOnPlay', type: 'toggle', label: 'Minimize the launcher while playing', global: true },
-  { key: 'checkUpdates', type: 'toggle', label: 'Check installed builds for updates at startup', global: true },
+  { key: 'checkUpdates', type: 'toggle', label: 'Check installed builds for updates', hint: 'At startup and every 30 minutes.', global: true },
+  { key: 'autoUpdate', type: 'toggle', label: 'Install updates automatically', hint: 'Only for builds that aren\'t running. Source builds always ask first.', global: true },
 ];
 const SCOPE = { cli: 'Builds using the standard VIctory command', fork: 'Builds that support it (varies by fork)' };
 

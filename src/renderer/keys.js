@@ -1,5 +1,5 @@
 // Keyboard shortcuts. Ignored while typing in a field or when a dialog is open.
-const VIEWS = ['library', 'playtime', 'system', 'settings', 'submit'];
+const VIEWS = ['library', 'downloads', 'playtime', 'system', 'settings', 'submit'];
 const typing = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 const dialogOpen = () => [...document.querySelectorAll('.modal')].some((m) => !m.classList.contains('hidden'));
 
@@ -16,7 +16,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault(); goView('library'); const s = $('#search'); s.focus(); s.select(); return;
   }
   // Ctrl+1..5 : switch views
-  if (mod && /^[1-5]$/.test(e.key)) { e.preventDefault(); goView(VIEWS[+e.key - 1]); return; }
+  if (mod && /^[1-6]$/.test(e.key)) { e.preventDefault(); goView(VIEWS[+e.key - 1]); return; }
   // Ctrl+R : refresh catalog and installed-build updates
   if (mod && e.key.toLowerCase() === 'r') {
     e.preventDefault();
@@ -33,4 +33,4 @@ document.addEventListener('keydown', (e) => {
 });
 
 // Show shortcuts on the search box tooltip.
-$('#search').title = 'Search (Ctrl+F or /). Views: Ctrl+1 Library, Ctrl+2 Playtime, Ctrl+3 My system, Ctrl+4 Game settings, Ctrl+5 Submit. Ctrl+R refreshes.';
+$('#search').title = 'Search (Ctrl+F or /). Views: Ctrl+1 Library, Ctrl+2 Downloads, Ctrl+3 Playtime, Ctrl+4 My system, Ctrl+5 Game settings, Ctrl+6 Submit. Ctrl+R refreshes.';

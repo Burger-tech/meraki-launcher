@@ -12,7 +12,7 @@
   },
   "scripts": {
     "start": "electron .",
-    "check": "node --check src/main.js && node --check src/preload.js && node --check src/catalog.js && node --check src/builds.js && node --check src/settings.js && node --check src/perf.js && node --check src/telemetry.js && node --check src/diagnose.js && node --check src/readiness.js && node --check src/renderer/app.js && node scripts/validate-catalog.js",
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/catalog.js && node --check src/builds.js && node --check src/settings.js && node --check src/perf.js && node --check src/telemetry.js && node --check src/diagnose.js && node --check src/readiness.js && node --check src/downloads.js && node --check src/renderer/app.js && node scripts/validate-catalog.js",
     "dist": "electron-builder --publish never",
     "icon": "electron scripts/render-icon.js",
     "e2e": "node scripts/e2e.js",

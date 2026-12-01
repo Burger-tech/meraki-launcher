@@ -83,24 +83,34 @@ function testedBadge(t) {
   return '<span class="badge">Untested</span>';
 }
 
-const downloading = {};
-const dlStats = {}; // id -> { t0, got, total, rate }
-function dlLabel(id) {
-  const p = downloading[id], st = dlStats[id];
-  if (p == null || p < 0 || !st || !st.total) return 'Downloading…';
-  const mb = (n) => (n / 2 ** 20).toFixed(n > 100 * 2 ** 20 ? 0 : 1);
-  const left = st.rate > 0 ? Math.max(0, (st.total - st.got) / st.rate) : null;
+// Live download state from the main-process download manager (id -> item).
+let dlActive = {};
+const mb = (n) => (n / 2 ** 20).toFixed(n > 100 * 2 ** 20 ? 0 : 1);
+function dlLabel(it) {
+  if (!it) return '';
+  if (it.status === 'queued') return 'Queued';
+  if (it.status === 'resolving') return 'Starting…';
+  if (it.status === 'extracting' || it.status === 'checking') return 'Installing…';
+  const pct = it.p > 0 ? `${Math.round(it.p * 100)}%` : '';
+  if (it.status === 'paused') return `Paused${pct ? ' · ' + pct : ''}`;
+  if (!it.total) return 'Downloading…';
+  const left = it.rate > 0 ? Math.max(0, (it.total - it.got) / it.rate) : null;
   const eta = left == null ? '' : left < 60 ? ` · ${Math.ceil(left)}s left` : ` · ${Math.ceil(left / 60)} min left`;
-  return `${Math.round(p * 100)}% · ${mb(st.got)}/${mb(st.total)} MB${st.rate ? ` · ${(st.rate / 2 ** 20).toFixed(1)} MB/s` : ''}${eta}`;
+  return `${pct} · ${mb(it.got)}/${mb(it.total)} MB${it.rate ? ` · ${(it.rate / 2 ** 20).toFixed(1)} MB/s` : ''}${eta}`;
 }
+function dlControls(it) {
+  const bar = `<div class="dl ${it.status}"><i style="width:${Math.max(3, (it.p > 0 ? it.p : 0) * 100)}%"></i><span>${dlLabel(it)}</span></div>`;
+  const pr = it.status === 'downloading' ? `<button class="ghost icon" data-a="pause" title="Pause" aria-label="Pause download">❚❚</button>`
+    : it.status === 'paused' ? `<button class="ghost icon" data-a="resume" title="Resume" aria-label="Resume download">▶</button>` : '';
+  const x = ['extracting', 'checking'].includes(it.status) ? '' : `<button class="ghost icon" data-a="cancel" title="Cancel" aria-label="Cancel download">✕</button>`;
+  return bar + pr + x;
+}
+const updOf = (id) => { const u = (state.updates || {})[id]; return u && typeof u === 'object' ? u : u ? { tag: u } : null; };
 function actions(b, compact) {
   const inst = state.installed[b.id];
   const unsupported = b.fit.verdict === 'Unsupported OS';
-  const upd = (state.updates || {})[b.id];
-  if (downloading[b.id] != null) {
-    return `<div class="actions" data-id="${esc(b.id)}"><div class="dl"><i style="width:${Math.max(3, downloading[b.id] * 100)}%"></i><span>${dlLabel(b.id)}</span></div>
-      <button class="ghost icon" data-a="cancel" title="Cancel download" aria-label="Cancel download">✕</button></div>`;
-  }
+  const upd = updOf(b.id);
+  if (dlActive[b.id]) return `<div class="actions" data-id="${esc(b.id)}">${dlControls(dlActive[b.id])}</div>`;
   if (!inst) {
     return `<div class="actions" data-id="${esc(b.id)}"><button class="primary" data-a="install" ${unsupported ? 'disabled' : ''}>Download</button>
       ${compact ? '' : '<button class="ghost" data-a="repo">Repo</button>'}</div>`;
@@ -109,7 +119,7 @@ function actions(b, compact) {
     ? `<button class="primary stop" data-a="stop">■ Stop</button>`
     : `<button class="primary play" data-a="launch">▶ Play</button>`;
   return `<div class="actions" data-id="${esc(b.id)}">${play}
-    ${upd ? `<button class="ghost hot" data-a="install" title="Update to ${esc(upd)}">Update</button>` : ''}
+    ${upd ? `<button class="ghost hot" data-a="install" title="Update ${esc(upd.from || '')} → ${esc(upd.tag)}">Update</button>` : ''}
     ${compact ? '' : `<div class="more"><button class="ghost icon" data-a="menu" aria-label="More actions">⋯</button>
       <div class="menu hidden">
         <button data-a="settings">Game settings…</button>
@@ -177,7 +187,7 @@ function renderBuilds() {
       ${b.fit.reasons.length ? `<ul class="reasons">${b.fit.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
       ${b.notes ? `<div class="note">${esc(b.notes)}</div>` : ''}
       ${perfLine(b.id)}
-      <div class="meta">${inst ? `<span>Installed ${esc(inst.tag)}${inst.size ? ' · ' + fmtSize(inst.size) : ''}</span>` : ''}${(state.updates || {})[b.id] ? `<span class="upd">${esc(state.updates[b.id])} available</span>` : ''}<span>Played ${fmtTime(state.playtime[b.id] || 0)}</span></div>
+      <div class="meta">${inst ? `<span>Installed ${esc(inst.tag)}${inst.size ? ' · ' + fmtSize(inst.size) : ''}</span>` : ''}${updOf(b.id) ? `<span class="upd">${esc(updOf(b.id).tag)} available</span>` : ''}<span>Played ${fmtTime(state.playtime[b.id] || 0)}</span></div>
       ${actions(b)}</article>`;
   }).join('') || '<div class="empty">No builds match.</div>';
 }
@@ -210,13 +220,10 @@ async function onAction(e) {
     if (a === 'log') return M.openPath(state.lastLog[id]);
     if (a === 'stop') { await M.stop(id); return; }
     if (a === 'cancel') { await M.cancelInstall(id); return; }
+    if (a === 'pause') { await M.pauseDownload(id); return; }
+    if (a === 'resume') { await M.resumeDownload(id); return; }
     if (a === 'uninstall' && !confirm(`Remove ${b.name}? Your playtime is kept.`)) return;
-    if (a === 'install') {
-      downloading[id] = -1; renderBuilds();
-      try { await M.install(b); toast(`${b.name} is ready to play`); }
-      catch (err) { if (/cancelled/i.test(err.message)) { toast(`${b.name} download cancelled`); } else throw err; }
-      finally { delete downloading[id]; delete dlStats[id]; }
-    }
+    if (a === 'install') { queueInstall(b); return; }
     if (a === 'uninstall') { await M.uninstall(id); toast(`${b.name} removed`); }
     if (a === 'launch') {
       if (!state.gameDir) { toast('Choose your game files folder first'); $('#pickGame').focus(); return; }
@@ -230,24 +237,40 @@ async function onAction(e) {
 $('#builds').onclick = onAction;
 $('#featured').onclick = onAction;
 
-let lastPaint = 0;
-M.onProgress(({ id, p, got, total }) => {
-  if (id === '__update') { if (p >= 0) $('#updateBtn').textContent = `Updating ${Math.round(p * 100)}%`; return; }
-  downloading[id] = p;
-  const now = Date.now();
-  if (got != null) {
-    const st = dlStats[id] || (dlStats[id] = { t0: now, got: 0, total, rate: 0, lastT: now, lastGot: 0 });
-    st.got = got; st.total = total;
-    const dt = (now - st.lastT) / 1000;
-    if (dt >= 0.5) { const inst = (got - st.lastGot) / dt; st.rate = st.rate ? st.rate * 0.7 + inst * 0.3 : inst; st.lastT = now; st.lastGot = got; }
+// Queue an install/update; the card and Downloads page follow progress via 'downloads' events.
+function queueInstall(b) {
+  const wasUpdate = !!state.installed[b.id];
+  dlActive[b.id] = { id: b.id, name: b.name, status: 'queued', p: 0 }; renderBuilds();
+  M.install(b).then(() => toast(`${b.name} ${wasUpdate ? 'updated' : 'is ready to play'}`))
+    .catch((err) => { if (!/cancelled/i.test(err.message)) toast(`${b.name}: ${errText(err)}`, 8000); });
+}
+
+M.onProgress(({ id, p }) => { if (id === '__update' && p >= 0) $('#updateBtn').textContent = `Updating ${Math.round(p * 100)}%`; });
+
+let paintT = null;
+M.onDownloads((list) => {
+  const prev = dlActive;
+  dlActive = Object.fromEntries(list.active.map((x) => [x.id, x]));
+  dlHistory = list.history;
+  renderDownloadsBadge();
+  // Structural change (start/finish/pause) -> full repaint; progress only -> patch bars in place.
+  const structural = Object.keys(prev).length !== list.active.length || list.active.some((x) => !prev[x.id] || prev[x.id].status !== x.status);
+  if (structural) {
+    clearTimeout(paintT);
+    paintT = setTimeout(async () => { state = await M.getState(); renderBuilds(); if (isView('downloads')) renderDownloads(); }, 50);
+    return;
   }
-  if (now - lastPaint < 120) return; // repaint at most ~8x/second
-  lastPaint = now;
-  document.querySelectorAll(`[data-id="${CSS.escape(id)}"] .dl`).forEach((el) => {
-    el.querySelector('i').style.width = `${Math.max(3, p * 100)}%`;
-    el.querySelector('span').textContent = dlLabel(id);
-  });
+  for (const it of list.active) {
+    document.querySelectorAll(`[data-id="${CSS.escape(it.id)}"] .dl`).forEach((el) => {
+      el.querySelector('i').style.width = `${Math.max(3, (it.p > 0 ? it.p : 0) * 100)}%`;
+      el.querySelector('span').textContent = dlLabel(it);
+    });
+  }
 });
+M.onUpdates(async () => { state = await M.getState(); renderBuilds(); renderDownloadsBadge(); if (isView('downloads')) renderDownloads(); });
+const isView = (v) => !$('#view-' + v).classList.contains('hidden');
+let dlHistory = [];
+
 M.onRunning(async ({ id, running: r, secs, error, phase, tail, perf, bench, hints }) => {
   running[id] = r;
   const name = (catalog.builds.find((b) => b.id === id) || {}).name || id;
@@ -325,19 +348,22 @@ $('#submitForm').onsubmit = async (e) => {
 
 $('#updateBtn').onclick = async () => { $('#updateBtn').textContent = 'Downloading…'; await M.applyUpdate(); };
 
-(async () => {
+// Start once every renderer script has loaded (later files define functions used here).
+window.addEventListener('DOMContentLoaded', async () => {
   state = await M.getState(); renderGameDir();
   M.scanHardware().then(renderSystem);
-  catalog = await M.getCatalog(); renderBuilds();
+  catalog = await M.getCatalog();
+  const dls = await M.downloads(); dlActive = Object.fromEntries(dls.active.map((x) => [x.id, x])); dlHistory = dls.history;
+  renderBuilds(); renderDownloadsBadge();
   const prefs = await M.getSettings();
   if (prefs.global.checkUpdates) M.checkBuildUpdates(catalog.builds).then(async (u) => {
     state = await M.getState(); renderBuilds();
-    const n = Object.keys(u).length; if (n) toast(`${n} installed build${n > 1 ? 's have' : ' has'} an update`);
+    const n = Object.keys(u).length; if (n) toast(`${n} installed build${n > 1 ? 's have' : ' has'} an update. See Downloads.`);
   }).catch(() => {});
   const u = await M.checkUpdate().catch(() => null);
   if (u) $('#version').textContent = `v${u.current}${u.dev ? ' (dev)' : ''}`;
   if (u && u.available) { const b = $('#updateBtn'); b.textContent = `Update to v${u.latest}`; b.classList.remove('hidden'); }
-})();
+});
 
 // ----- My system: readiness checks + recommended settings -----
 const RES_LABEL = (r) => r ? r.replace('x', ' × ') : 'build default';
