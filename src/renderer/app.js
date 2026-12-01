@@ -206,6 +206,8 @@ async function onAction(e) {
     if (a === 'uninstall') { await M.uninstall(id); toast(`${b.name} removed`); }
     if (a === 'launch') {
       if (!state.gameDir) { toast('Choose your game files folder first'); $('#pickGame').focus(); return; }
+      const warn = await M.preflight().catch(() => []);
+      if (warn.length && !confirm(`Before you play ${b.name}:\n\n• ${warn.join('\n• ')}\n\nPlay anyway?`)) return;
       await M.launch(b); running[id] = true; toast(`Starting ${b.name}…`);
     }
   } catch (err) { toast(errText(err), 7000); }
@@ -226,11 +228,11 @@ M.onProgress(({ id, p }) => {
     el.querySelector('span').textContent = p < 0 ? 'Downloading…' : `Downloading ${Math.round(p * 100)}%`;
   });
 });
-M.onRunning(async ({ id, running: r, secs, error, phase, tail, perf, bench }) => {
+M.onRunning(async ({ id, running: r, secs, error, phase, tail, perf, bench, hints }) => {
   running[id] = r;
   const name = (catalog.builds.find((b) => b.id === id) || {}).name || id;
   if (phase === 'setup') toast(`Running ${name}'s first-time setup. This can take a while…`, 8000);
-  else if (error) toast(`${name} stopped: ${error}${tail ? '\n\n' + tail : ''}\n\nOpen ⋯ → View last log for details.`, 12000);
+  else if (error) toast(`${name} stopped: ${error}${hints && hints.length ? '\n\nLikely cause:\n• ' + hints.join('\n• ') : tail ? '\n\n' + tail : ''}\n\nOpen ⋯ → View last log for details.`, 15000);
   else if (!r && secs != null) {
     toast(perf ? `${name}: ${perf.medianFps} fps median (${perf.medianMs} ms), low ${perf.lowFps} fps · measured over ${fmtTime(secs)}`
       : bench ? `${name} closed after ${fmtTime(secs)}, but its log had no frame-rate readings to measure.` : `${name} session ended · ${fmtTime(secs)}`, 8000);

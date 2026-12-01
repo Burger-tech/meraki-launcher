@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('meraki', {
   previewLaunch: call('settings:preview'),
   pickFolder: call('dialog:folder'),
   getTelemetry: call('telemetry:get'),
+  preflight: call('build:preflight'),
   setTelemetry: call('telemetry:set'),
   openExternal: call('open:external'),
   winCtl: call('win:ctl'),

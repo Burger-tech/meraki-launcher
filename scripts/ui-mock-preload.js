@@ -29,7 +29,7 @@ contextBridge.exposeInMainWorld('meraki', {
   setSettings: ok, resetSettings: ok, setBuildSettings: ok, pickFolder: ok,
   previewLaunch: (b) => { const env = {}; const args = S.apply(b, (b.launch.args || []).map((a) => a.replace('${titleExe}', '<game exe>')), env, S.effective(S.DEFAULTS, state.buildSettings[b.id])); return ok({ cli: S.usesVictoryCli(b), command: [b.launch.win32, ...args].join(' '), env }); },
   getTelemetry: () => ok({ asked: process.env.MOCK_ASKED === '1', enabled: false, queued: 0, configured: false, sample: { v: 1, build: { id: 'example-build' }, perf: { medianFps: 30 } } }),
-  setTelemetry: ok,
+  setTelemetry: ok, preflight: () => ok([]),
   checkUpdate: () => ok({ available: false, dev: true, current: '0.1.0' }), applyUpdate: ok,
   onProgress: () => {}, onRunning: () => {},
 });

@@ -8,6 +8,11 @@ const B = require('./builds');
 const S = require('./settings');
 const P = require('./perf');
 const T = require('./telemetry');
+const D = require('./diagnose');
+
+function readLogTail(file, bytes = 256 * 1024) {
+  try { const st = fs.statSync(file); const fd = fs.openSync(file, 'r'); const len = Math.min(bytes, st.size); const buf = Buffer.alloc(len); fs.readSync(fd, buf, 0, len, st.size - len); fs.closeSync(fd); return buf.toString('utf8'); } catch { return ''; }
+}
 const stopRequested = new Set();
 
 function killTree(ch) {
@@ -65,6 +70,13 @@ async function scanHardware() {
 ipcMain.handle('hw:scan', scanHardware);
 ipcMain.handle('state:get', () => readState());
 ipcMain.handle('logs:dir', () => LOGS_DIR);
+ipcMain.handle('build:preflight', async () => {
+  const s = readState();
+  const [mem, disks] = await Promise.all([si.mem(), si.fsSize()]);
+  const target = path.resolve((s.settings && s.settings.cacheDir) || s.gameDir || USER).toLowerCase();
+  const disk = disks.filter((d) => d.mount && target.startsWith(d.mount.toLowerCase())).sort((a, b) => b.mount.length - a.mount.length)[0];
+  return D.preflight({ mem, freeDiskBytes: disk ? disk.available : null, gameCheck: s.gameDir ? B.checkGameDir(s.gameDir) : null });
+});
 // Anonymous performance sharing (opt-in). `asked` drives the first-run prompt.
 ipcMain.handle('telemetry:get', async () => {
   const s = readState(); const t = s.telemetry || { asked: false, enabled: false };
@@ -207,7 +219,7 @@ ipcMain.handle('build:launch', async (_e, build, opts = {}) => {
     if (win && win.isMinimized()) win.restore();
     send('running', { id: build.id, running: false, secs, code, log: logFile, perf, bench,
       error: crashed ? (err ? err.message : `Exited after ${secs}s with code ${code}`) : undefined,
-      tail: crashed ? B.tailFile(logFile) : undefined });
+      tail: crashed ? B.tailFile(logFile) : undefined, hints: crashed ? D.hints(readLogTail(logFile)) : undefined });
   };
   child.on('exit', (code) => finish(code));
   child.on('error', (err) => finish(-1, err));
