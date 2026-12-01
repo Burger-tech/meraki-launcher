@@ -182,6 +182,19 @@ test('downloads: concurrency, pause/resume, cancel, failure, retry, de-dup', asy
     await Promise.all([p1, p2]);
   });
 
+// ---- bug reports ----
+test('report: redacts home, user, host, email and tokens; fits a URL', () => {
+  const os = require('os'); const Rp = require('../src/report');
+  const home = os.homedir(), user = os.userInfo().username, host = os.hostname();
+  const log = `${home}\\AppData\\x.log\nuser ${user} on ${host}\nmail me@example.com\ntoken ghp_${'a'.repeat(36)}\n` + 'line\n'.repeat(3000);
+  const out = Rp.compose({ kind: 'build', title: 'Crash', description: `in ${home}`, buildId: 'victory', buildName: 'VIctory', appVersion: '1', logTail: log });
+  const all = out.full + out.url;
+  for (const s of [home, 'me@example.com', 'ghp_aaaa']) assert.ok(!all.includes(s) && !decodeURIComponent(out.url).includes(s), `leaked ${s}`);
+  if (user.length > 2) assert.ok(!new RegExp(`\\b${user}\\b`, 'i').test(decodeURIComponent(out.url)));
+  assert.ok(out.url.length <= 7600, `url ${out.url.length}`);
+  assert.match(decodeURIComponent(out.url), /labels=build-problem/);
+});
+
 // ---- catalog ----
 test('catalog: every build has a launch file for each platform it lists', () => {
   for (const b of catalog.builds) for (const p of b.platforms) assert.ok((b.launch || {})[p], `${b.id} ${p}`);

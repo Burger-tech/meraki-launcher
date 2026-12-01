@@ -60,6 +60,10 @@
           <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
           <span>Submit a build</span>
         </button>
+        <button class="nav" data-view="report">
+          <svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.5"/><path d="M10.3 3.9L2.6 17.3A2 2 0 004.3 20h15.4a2 2 0 001.7-2.7L13.7 3.9a2 2 0 00-3.4 0z"/></svg>
+          <span>Report a problem</span>
+        </button>
       </div>
 
       <div class="side-foot">
@@ -109,6 +113,27 @@
         <div class="title-row"><h1>Game settings</h1><button id="resetSettings" class="ghost">Reset to defaults</button></div>
         <p class="dim">Change one build only from its <b>⋯ → Game settings</b> menu. Changes save automatically and apply the next time you press Play.</p>
         <form id="settingsForm" class="settings" autocomplete="off"></form>
+      </section>
+      <section id="view-report" class="view hidden">
+        <div class="eyebrow">Community</div>
+        <h1>Report a problem</h1>
+        <p class="dim">This opens a GitHub issue with everything filled in. You review it there and press Submit; you'll need a free GitHub account. Your user name, computer name and home folder are removed from anything attached.</p>
+        <form id="reportForm" class="form" autocomplete="off">
+          <div class="seg kinds" role="radiogroup" aria-label="Type">
+            <label class="seg-opt"><input type="radio" name="kind" value="bug" checked /><span><b>Bug</b><small>Something in the launcher is broken</small></span></label>
+            <label class="seg-opt"><input type="radio" name="kind" value="build" /><span><b>Build problem</b><small>A build crashes, won't start or runs badly</small></span></label>
+            <label class="seg-opt"><input type="radio" name="kind" value="idea" /><span><b>Idea</b><small>Something you'd like added</small></span></label>
+          </div>
+          <label>Build (optional)<select name="buildId"><option value="">Not about a specific build</option></select></label>
+          <label>Short title<input name="title" required maxlength="120" placeholder="e.g. Game closes when I enter the city" /></label>
+          <label>What happened?<textarea name="description" rows="4" required placeholder="What did you expect, and what happened instead?"></textarea></label>
+          <label class="opt-steps">Steps to reproduce (optional)<textarea name="steps" rows="3" placeholder="1. Press Play on…&#10;2. …"></textarea></label>
+          <label class="check"><input type="checkbox" name="includeSystem" checked /> Include system info (GPU, CPU, RAM, OS)</label>
+          <label class="check"><input type="checkbox" name="includeLog" checked /> Include the last lines of this build's log</label>
+          <details class="rep-preview"><summary>Preview the report</summary><pre id="reportPreview"></pre></details>
+          <button class="primary" type="submit">Open on GitHub</button>
+          <div id="reportMsg" class="dim small"></div>
+        </form>
       </section>
       <section id="view-submit" class="view hidden">
         <div class="eyebrow">Community</div>
@@ -163,6 +188,7 @@
   <script src="settings-ui.js"></script>
   <script src="telemetry-ui.js"></script>
   <script src="downloads-ui.js"></script>
+  <script src="report-ui.js"></script>
   <script src="keys.js"></script>
 </body>
 </html>

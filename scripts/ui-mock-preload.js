@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('meraki', {
   downloads: () => ok({ active: [{ id: 'victory-unified', name: 'VIctory Unified', kind: 'install', status: 'downloading', p: 0.57, got: 14e6, total: 24.5e6, rate: 6.2e6, tag: '5.0.2' }, { id: 'victory-rx580', name: 'VIctory RX 580 (Old Wolf)', kind: 'install', status: 'paused', p: 0.31, got: 38e6, total: 124e6, tag: 'v0.2.4' }],
     history: [{ id: 'victory-amd', name: 'VIctory AMD', kind: 'install', status: 'done', tag: 'v2026.11.30.8', total: 105e6, secs: 4, endedAt: Date.now() - 3600e3 }, { id: 'el1xr', name: 'El1xr', kind: 'install', status: 'failed', tag: 'v0.1.2', error: 'Download failed (HTTP 502)', total: 0, secs: 2, endedAt: Date.now() - 7200e3 }] }),
   pauseDownload: ok, resumeDownload: ok, retryDownload: ok, clearDownloads: ok, onDownloads: () => {}, onUpdates: () => {}, onInstalled: () => {},
+  previewReport: (r) => ok({ title: 'Bug: ' + (r.title || ''), body: '### What happened\n\n' + (r.description || ''), viaClipboard: false }), sendReport: () => ok({}),
   lookupRepo: () => ok({ name: 'ScarlettPort', description: 'Native PC port layer for an Xbox Series X|S title.', stars: 1896, release: { tag: 'v0.6.0', prerelease: false, assets: [{ name: 'ScarlettPort-v0.6.0-win64.zip', size: 16e6 }, { name: 'SHA256SUMS.txt', size: 300 }] } }), preflight: () => ok([]),
   checkUpdate: () => ok({ available: false, dev: true, current: '0.1.0' }), applyUpdate: ok,
   onProgress: () => {}, onRunning: () => {},

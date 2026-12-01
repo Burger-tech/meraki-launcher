@@ -1,6 +1,7 @@
 const M = window.meraki;
 const $ = (s) => document.querySelector(s);
 let state, catalog, running = {};
+let lastCrash = null; // prefill for the report form after a crash
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtTime = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}h ${m}m` : `${m}m ${s % 60}s`; };
@@ -128,6 +129,7 @@ function actions(b, compact) {
         <button data-a="log" ${(state.lastLog || {})[b.id] ? '' : 'disabled'}>View last log</button>
         ${upd ? '' : '<button data-a="install">Reinstall</button>'}
         <button data-a="repo">Repo page</button>
+        <button data-a="report">Report a problem…</button>
         <button data-a="uninstall" class="danger">Remove</button>
       </div></div>`}</div>`;
 }
@@ -223,6 +225,7 @@ async function onAction(e) {
   try {
     if (a === 'repo') return M.openExternal(`https://github.com/${b.sourceRepo || b.repo}`);
     if (a === 'settings') return openBuildSettings(b);
+    if (a === 'report') return openReport({ kind: 'build', buildId: b.id });
     if (a === 'bench') {
       if (!state.gameDir) { toast('Choose your game files folder first'); return; }
       await M.launch(b, { benchmarkSecs: 90 }); running[id] = true;
@@ -287,7 +290,8 @@ M.onRunning(async ({ id, running: r, secs, error, phase, tail, perf, bench, hint
   running[id] = r;
   const name = (catalog.builds.find((b) => b.id === id) || {}).name || id;
   if (phase === 'setup') toast(`Running ${name}'s first-time setup. This can take a while…`, 8000);
-  else if (error) toast(`${name} stopped: ${error}${hints && hints.length ? '\n\nLikely cause:\n• ' + hints.join('\n• ') : tail ? '\n\n' + tail : ''}\n\nOpen ⋯ → View last log for details.`, 15000);
+  else if (error) { lastCrash = { kind: 'build', buildId: id, title: `${name} stopped: ${error}`.slice(0, 120) }; }
+  if (error) toast(`${name} stopped: ${error}${hints && hints.length ? '\n\nLikely cause:\n• ' + hints.join('\n• ') : tail ? '\n\n' + tail : ''}\n\nOpen ⋯ → View last log, or press Ctrl+Shift+R to report it.`, 15000);
   else if (!r && secs != null) {
     toast(perf ? `${name}: ${perf.medianFps} fps median (${perf.medianMs} ms), low ${perf.lowFps} fps · measured over ${fmtTime(secs)}`
       : bench ? `${name} closed after ${fmtTime(secs)}, but its log had no frame-rate readings to measure.` : `${name} session ended · ${fmtTime(secs)}`, 8000);

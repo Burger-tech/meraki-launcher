@@ -329,6 +329,30 @@ ipcMain.handle('build:submit', (_e, sub) => {
   return entry;
 });
 
+// Bug reports: compose (redacted) and open a prefilled GitHub issue; long reports go via the clipboard.
+function reportFrom(r) {
+  const s = readState();
+  const rep = { ...r, appVersion: app.getVersion() };
+  if (r.buildId) {
+    const inst = s.installed[r.buildId]; rep.buildTag = inst && inst.tag;
+    rep.settings = S.effective(s.settings, (s.buildSettings || {})[r.buildId]);
+    if (r.includeLog && s.lastLog && s.lastLog[r.buildId]) rep.logTail = B.tailFile(s.lastLog[r.buildId], 120);
+  }
+  return rep;
+}
+ipcMain.handle('report:preview', async (_e, r) => {
+  const rep = reportFrom(r); if (r.includeSystem) rep.hardware = await scanHardware();
+  const out = require('./report').compose(rep);
+  return { title: out.title, body: out.full, viaClipboard: out.viaClipboard, logTrimmed: out.logTrimmed };
+});
+ipcMain.handle('report:send', async (_e, r) => {
+  const rep = reportFrom(r); if (r.includeSystem) rep.hardware = await scanHardware();
+  const out = require('./report').compose(rep);
+  if (out.viaClipboard || out.logTrimmed) require('electron').clipboard.writeText(out.full);
+  shell.openExternal(out.url);
+  return { viaClipboard: out.viaClipboard, logTrimmed: out.logTrimmed };
+});
+
 ipcMain.handle('open:external', (_e, url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); });
 ipcMain.handle('win:ctl', (_e, a) => { if (a === 'min') win.minimize(); else if (a === 'max') win.isMaximized() ? win.unmaximize() : win.maximize(); else win.close(); });
 

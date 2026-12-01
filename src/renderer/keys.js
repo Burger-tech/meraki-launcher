@@ -18,11 +18,13 @@ document.addEventListener('keydown', (e) => {
   // Ctrl+1..5 : switch views
   if (mod && /^[1-6]$/.test(e.key)) { e.preventDefault(); goView(VIEWS[+e.key - 1]); return; }
   // Ctrl+R : refresh catalog and installed-build updates
-  if (mod && e.key.toLowerCase() === 'r') {
+  if (mod && !e.shiftKey && e.key.toLowerCase() === 'r') {
     e.preventDefault();
     M.getCatalog().then(async (c) => { catalog = c; state = await M.getState(); renderBuilds(); toast('Library refreshed', 1500); });
     return;
   }
+  // Ctrl+Shift+R : report a problem (prefilled after a crash)
+  if (mod && e.shiftKey && e.key.toLowerCase() === 'r') { e.preventDefault(); openReport(lastCrash || {}); return; }
   // Escape in search clears it
   if (e.key === 'Escape' && e.target.id === 'search' && e.target.value) { e.target.value = ''; e.target.dispatchEvent(new Event('input')); }
   // Enter on the featured panel plays it

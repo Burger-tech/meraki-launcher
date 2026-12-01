@@ -34,6 +34,8 @@ contextBridge.exposeInMainWorld('meraki', {
   getTelemetry: call('telemetry:get'),
   preflight: call('build:preflight'),
   lookupRepo: call('repo:lookup'),
+  previewReport: call('report:preview'),
+  sendReport: call('report:send'),
   setTelemetry: call('telemetry:set'),
   openExternal: call('open:external'),
   winCtl: call('win:ctl'),
