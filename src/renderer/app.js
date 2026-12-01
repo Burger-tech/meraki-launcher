@@ -132,6 +132,16 @@ function actions(b, compact) {
       </div></div>`}</div>`;
 }
 
+// Frame rate the build's own repo reports (author's hardware, not verified by us).
+function reportedLine(b) {
+  const r = b.reported; if (!r) return '';
+  const [lo, hi] = r.fps;
+  const fps = lo === hi ? `~${lo}` : `${lo}–${hi}`;
+  const tier = hi >= 30 ? 'good' : hi >= 20 ? 'ok' : 'low';
+  return `<div class="reported ${tier}" title="Reported in the repo's ${esc(r.source)} (checked ${esc(r.checked)}): ${esc(r.scene)}. Author's own hardware and settings; not verified by Meraki.">
+    <span class="rep-fps"><b>${fps}</b> fps</span><span class="rep-sub">reported · ${esc(r.hardware)} · ${esc(r.setting)}</span></div>`;
+}
+
 function perfLine(id) {
   const p = (state.perf || {})[id];
   if (!p) return '';
@@ -171,9 +181,11 @@ function renderBuilds() {
     return !query || `${b.name} ${b.repo} ${b.description}`.toLowerCase().includes(query);
   });
   const fps = (b) => ((state.perf || {})[b.id] || {}).medianFps || 0;
+  const rep = (b) => (b.reported ? b.reported.fps[1] : 0);
   const played = (b) => state.playtime[b.id] || 0;
   const sorters = { fit: (a, b) => b.fit.rank - a.fit.rank, fps: (a, b) => fps(b) - fps(a) || b.fit.score - a.fit.score,
-    played: (a, b) => played(b) - played(a) || b.fit.score - a.fit.score, name: (a, b) => a.name.localeCompare(b.name) };
+    played: (a, b) => played(b) - played(a) || b.fit.score - a.fit.score,
+    reported: (a, b) => rep(b) - rep(a) || b.fit.rank - a.fit.rank, name: (a, b) => a.name.localeCompare(b.name) };
   list.sort(sorters[sortBy] || sorters.fit);
   $('#builds').innerHTML = list.map((b) => {
     const inst = state.installed[b.id];
@@ -186,7 +198,7 @@ function renderBuilds() {
       <p class="desc">${esc(b.description)}</p>
       ${b.fit.reasons.length ? `<ul class="reasons">${b.fit.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
       ${b.notes ? `<div class="note">${esc(b.notes)}</div>` : ''}
-      ${perfLine(b.id)}
+      ${perfLine(b.id) || reportedLine(b)}
       <div class="meta">${inst ? `<span>Installed ${esc(inst.tag)}${inst.size ? ' · ' + fmtSize(inst.size) : ''}</span>` : ''}${updOf(b.id) ? `<span class="upd">${esc(updOf(b.id).tag)} available</span>` : ''}<span>Played ${fmtTime(state.playtime[b.id] || 0)}</span></div>
       ${actions(b)}</article>`;
   }).join('') || '<div class="empty">No builds match.</div>';

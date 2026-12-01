@@ -22,7 +22,19 @@
         "meshShaders": true
       },
       "tested": null,
-      "notes": "Needs Python 3 with Tk installed."
+      "notes": "Needs Python 3 with Tk installed.",
+      "reported": {
+        "fps": [
+          1.8,
+          1.8
+        ],
+        "hardware": "RX 7800 XT",
+        "setting": "Series X",
+        "scene": "intro world, not playable yet",
+        "source": "README",
+        "url": "https://github.com/Burger-tech/Meraki#readme",
+        "checked": "2026-12-01"
+      }
     },
     {
       "id": "victory",
@@ -51,6 +63,18 @@
       "sourceRepo": "Marvisak/VIctory",
       "env": {
         "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "reported": {
+        "fps": [
+          1.8,
+          1.8
+        ],
+        "hardware": "RX 7800 XT",
+        "setting": "Series X",
+        "scene": "intro world, not playable yet",
+        "source": "README",
+        "url": "https://github.com/Burger-tech/Meraki#readme",
+        "checked": "2026-12-01"
       }
     },
     {
@@ -101,7 +125,19 @@
         "gpuVendor": "nvidia"
       },
       "tested": null,
-      "notes": "DLSS needs NVIDIA's Streamline SDK, which you download yourself. Asks for your game folder on first start."
+      "notes": "DLSS needs NVIDIA's Streamline SDK, which you download yourself. Asks for your game folder on first start.",
+      "reported": {
+        "fps": [
+          16,
+          27.9
+        ],
+        "hardware": "RTX 4070 SUPER",
+        "setting": "1440p, Series X, DLSS Quality + frame gen",
+        "scene": "early game; median 27.9, dips to 16–22",
+        "source": "README",
+        "url": "https://github.com/readmet3xt-lab/foxhound#readme",
+        "checked": "2026-12-01"
+      }
     },
     {
       "id": "victory-nvidia",
@@ -131,7 +167,19 @@
         "gpuVendor": "nvidia"
       },
       "tested": null,
-      "notes": "First start offers to download NVIDIA's DLSS files."
+      "notes": "First start offers to download NVIDIA's DLSS files.",
+      "reported": {
+        "fps": [
+          26,
+          30
+        ],
+        "hardware": "RTX 5070",
+        "setting": "1440p, Series X, DLSS",
+        "scene": "gameplay",
+        "source": "description",
+        "url": "https://github.com/trustno1-coder/VIctory-NVIDIA",
+        "checked": "2026-12-01"
+      }
     },
     {
       "id": "dexnom-raytime",
@@ -156,7 +204,19 @@
         "gpuVendor": "amd"
       },
       "tested": null,
-      "notes": "Needs Rust and Visual Studio C++ Build Tools. Setup compiles it and adds DexNom RayTime to the Start menu."
+      "notes": "Needs Rust and Visual Studio C++ Build Tools. Setup compiles it and adds DexNom RayTime to the Start menu.",
+      "reported": {
+        "fps": [
+          1.1,
+          1.3
+        ],
+        "hardware": "RX 7900 XTX",
+        "setting": "FSR 4.1.2, ray tracing on",
+        "scene": "city waterfront",
+        "source": "README",
+        "url": "https://github.com/DexNom/VIctory#readme",
+        "checked": "2026-12-01"
+      }
     },
     {
       "id": "victory-xmem",
@@ -186,7 +246,19 @@
         "gpuVendor": "amd"
       },
       "tested": null,
-      "notes": "Linux only (xmem). Setup builds Mesa, vkd3d-proton and VIctory; the first play prepares about 6 GiB of shaders."
+      "notes": "Linux only (xmem). Setup builds Mesa, vkd3d-proton and VIctory; the first play prepares about 6 GiB of shaders.",
+      "reported": {
+        "fps": [
+          44,
+          44
+        ],
+        "hardware": "RX 9070 XT",
+        "setting": "1080p, Series X, ray tracing off",
+        "scene": "gameplay (Linux)",
+        "source": "README",
+        "url": "https://github.com/lobomfz/VIctory-xmem#readme",
+        "checked": "2026-12-01"
+      }
     },
     {
       "id": "scarlettport",
@@ -210,7 +282,19 @@
       "env": {
         "VICTORY_GAME_DIR": "${gameDir}"
       },
-      "tested": null
+      "tested": null,
+      "reported": {
+        "fps": [
+          11,
+          17
+        ],
+        "hardware": "RTX 3060 12 GB",
+        "setting": "Series S",
+        "scene": "open world; 11–13 walking, 16–17 standing",
+        "source": "README",
+        "url": "https://github.com/ZigZagBoi1/ScarlettPort#readme",
+        "checked": "2026-12-01"
+      }
     },
     {
       "id": "vi-br-port",
@@ -239,7 +323,19 @@
       "env": {
         "VICTORY_GAME_DIR": "${gameDir}"
       },
-      "tested": null
+      "tested": null,
+      "reported": {
+        "fps": [
+          27,
+          30
+        ],
+        "hardware": "8 GB NVIDIA card",
+        "setting": "Series S",
+        "scene": "prison area",
+        "source": "README",
+        "url": "https://github.com/edsuuu/VI-BR-PORT#readme",
+        "checked": "2026-12-01"
+      }
     },
     {
       "id": "victory-lite",
@@ -267,7 +363,19 @@
       "env": {
         "VICTORY_GAME_DIR": "${gameDir}"
       },
-      "tested": null
+      "tested": null,
+      "reported": {
+        "fps": [
+          9,
+          14
+        ],
+        "hardware": "6 GB NVIDIA laptop",
+        "setting": "Series S",
+        "scene": "prison 13–14, open world 9–13",
+        "source": "README",
+        "url": "https://github.com/didgori-1121/VIctory-Lite#readme",
+        "checked": "2026-12-01"
+      }
     },
     {
       "id": "el1xr",
@@ -292,7 +400,19 @@
       "env": {
         "VICTORY_GAME_DIR": "${gameDir}"
       },
-      "tested": null
+      "tested": null,
+      "reported": {
+        "fps": [
+          24,
+          24
+        ],
+        "hardware": "RTX 5090",
+        "setting": "1440p",
+        "scene": "open world, 30-minute session",
+        "source": "README",
+        "url": "https://github.com/kylepelham/El1xr#readme",
+        "checked": "2026-12-01"
+      }
     },
     {
       "id": "victory-hydra",
@@ -315,7 +435,19 @@
       "env": {
         "VICTORY_GAME_DIR": "${gameDir}"
       },
-      "tested": null
+      "tested": null,
+      "reported": {
+        "fps": [
+          21.7,
+          21.7
+        ],
+        "hardware": "author's PC",
+        "setting": "1080p, frame gen off (~43–48 with FSR 3 FG 2x)",
+        "scene": "median",
+        "source": "README",
+        "url": "https://github.com/ToLIManl/VIctory-Hydra#readme",
+        "checked": "2026-12-01"
+      }
     },
     {
       "id": "victory-unified",
@@ -367,7 +499,19 @@
         }
       },
       "tested": null,
-      "notes": "Targets RX 9000-series cards."
+      "notes": "Targets RX 9000-series cards.",
+      "reported": {
+        "fps": [
+          19,
+          22
+        ],
+        "hardware": "RX 9000-series",
+        "setting": "Series S ~22, Series X ~19, ray tracing off",
+        "scene": "city street",
+        "source": "README",
+        "url": "https://github.com/HexNomad23/victory-rdna4-0326#readme",
+        "checked": "2026-12-01"
+      }
     },
     {
       "id": "miranda",
@@ -396,7 +540,19 @@
         "minVramGB": 12,
         "gpuVendor": "nvidia"
       },
-      "tested": null
+      "tested": null,
+      "reported": {
+        "fps": [
+          26,
+          30
+        ],
+        "hardware": "RTX 5070",
+        "setting": "1440p, Series X, DLSS",
+        "scene": "gameplay",
+        "source": "description",
+        "url": "https://github.com/OBERON-gg/miranda",
+        "checked": "2026-12-01"
+      }
     },
     {
       "id": "victory-rx580",
@@ -460,7 +616,19 @@
         }
       },
       "tested": null,
-      "notes": "For 4 GB NVIDIA laptops."
+      "notes": "For 4 GB NVIDIA laptops.",
+      "reported": {
+        "fps": [
+          7,
+          13
+        ],
+        "hardware": "RTX 3050 Laptop 4 GB",
+        "setting": "Series S",
+        "scene": "in-game world",
+        "source": "README",
+        "url": "https://github.com/ImTaneax/VIctory-RTX3050-4gb#readme",
+        "checked": "2026-12-01"
+      }
     },
     {
       "id": "bigcheese",
@@ -532,7 +700,19 @@
         "minVramGB": 12,
         "gpuVendor": "nvidia"
       },
-      "tested": null
+      "tested": null,
+      "reported": {
+        "fps": [
+          30.5,
+          33.3
+        ],
+        "hardware": "12 GB RTX",
+        "setting": "1080p, Series S, 50% render scale (7.9 at 1440p Series X)",
+        "scene": "median 32.8",
+        "source": "README",
+        "url": "https://github.com/Bebrik229/VIctory-NVIDIA-Hybrid#readme",
+        "checked": "2026-12-01"
+      }
     },
     {
       "id": "kaynvi",
