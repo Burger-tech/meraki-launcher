@@ -41,7 +41,7 @@
         "provider": "github",
         "owner": "Burger-tech",
         "repo": "meraki-launcher",
-        "releaseType": "release"
+        "releaseType": "draft"
       }
     ],
     "win": {
