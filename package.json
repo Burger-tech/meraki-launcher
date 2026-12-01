@@ -1,0 +1,33 @@
+{
+  "name": "meraki-launcher",
+  "productName": "Meraki Launcher",
+  "version": "0.1.0",
+  "description": "Bring-your-own-files launcher for Meraki runtime builds (Windows and Linux).",
+  "main": "src/main.js",
+  "author": "Burger-tech",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/Burger-tech/meraki-launcher.git" },
+  "scripts": {
+    "start": "electron .",
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/catalog.js && node --check src/renderer/app.js && node scripts/validate-catalog.js",
+    "dist": "electron-builder --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9",
+    "extract-zip": "^2.0.1",
+    "systeminformation": "^5.23.5"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "dev.meraki.launcher",
+    "productName": "Meraki Launcher",
+    "files": ["src/**", "catalog.json", "package.json"],
+    "publish": [{ "provider": "github", "owner": "Burger-tech", "repo": "meraki-launcher", "releaseType": "release" }],
+    "win": { "target": ["nsis"] },
+    "linux": { "target": ["AppImage"], "category": "Game" },
+    "nsis": { "oneClick": true }
+  }
+}

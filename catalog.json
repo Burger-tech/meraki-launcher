@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "policy": "Listings are runtime/launcher builds only. Packages that contain game data are rejected. Users supply their own game files.",
+  "builds": [
+    {
+      "id": "meraki",
+      "name": "Meraki",
+      "repo": "Burger-tech/Meraki",
+      "description": "Windows launcher and diagnostics harness with the pinned VIctory runtime.",
+      "platforms": ["win32"],
+      "assetPattern": "\\.zip$",
+      "launch": { "win32": "Meraki.pyw", "interpreter": "python" },
+      "requirements": { "minRamGB": 16, "minVramGB": 8, "d3d12": true, "meshShaders": true },
+      "tested": null
+    },
+    {
+      "id": "victory",
+      "name": "VIctory runtime",
+      "repo": "Marvisak/VIctory",
+      "description": "Upstream runtime that Meraki pins as its baseline.",
+      "platforms": ["win32"],
+      "assetPattern": "\\.zip$",
+      "launch": { "win32": "*.exe" },
+      "requirements": { "minRamGB": 16, "minVramGB": 8, "d3d12": true, "meshShaders": true },
+      "tested": null
+    }
+  ]
+}
