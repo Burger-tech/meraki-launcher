@@ -10,6 +10,11 @@ A cross-platform (Windows / Linux) launcher for Meraki-compatible runtime builds
 - **Submit a build**: opens a review issue on this repo; the entry shows locally as *Pending review* until merged into `catalog.json`.
 - **One-click self-update** from this repo's GitHub Releases.
 
+## Install
+- **Windows:** `Meraki-Launcher-Setup-<version>.exe` from the latest release.
+- **Arch Linux / CachyOS:** download `meraki-launcher-<version>.pacman`, then `sudo pacman -U ./meraki-launcher-<version>.pacman`.
+- **Other Linux:** the `.AppImage` (`chmod +x` it and run).
+
 ## Develop
 ```
 npm install

@@ -51,13 +51,26 @@
     },
     "linux": {
       "target": [
-        "AppImage"
+        "AppImage",
+        "pacman"
       ],
-      "category": "Game"
+      "category": "Game",
+      "maintainer": "Burger-tech",
+      "synopsis": "Bring-your-own-files launcher for Meraki runtime builds"
     },
     "nsis": {
       "oneClick": true
     },
-    "icon": "build/icon.png"
+    "icon": "build/icon.png",
+    "pacman": {
+      "depends": [
+        "gtk3",
+        "nss",
+        "alsa-lib",
+        "libxss",
+        "libxtst",
+        "xdg-utils"
+      ]
+    }
   }
 }

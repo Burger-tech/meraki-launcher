@@ -16,6 +16,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - name: Arch packaging tools (bsdtar for the pacman target)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libarchive-tools
       - run: npm run check
       - run: npm test
       - name: Smoke test (hidden window, real main process)
@@ -48,7 +51,7 @@ jobs:
           tag="v0.1.${{ github.run_number }}"
           names=$(gh release view "$tag" -R "${{ github.repository }}" --json assets --jq '[.assets[].name] | join(" ")')
           echo "assets: $names"
-          for want in latest.yml latest-linux.yml .exe .AppImage; do
+          for want in latest.yml latest-linux.yml .exe .AppImage .pacman; do
             case " $names" in *"$want"*) ;; *) echo "missing $want"; exit 1;; esac
           done
           gh release edit "$tag" -R "${{ github.repository }}" --draft=false --latest
