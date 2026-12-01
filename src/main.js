@@ -119,7 +119,7 @@ ipcMain.handle('dialog:folder', async (_e, title) => {
 });
 ipcMain.handle('catalog:get', async () => {
   const [cat, hw] = await Promise.all([loadCatalog(path.join(__dirname, '..', 'catalog.json'), USER), scanHardware()]);
-  cat.builds = cat.builds.map((b) => ({ ...b, fit: scoreBuild(b, hw) })).sort((a, b) => b.fit.score - a.fit.score);
+  cat.builds = cat.builds.map((b) => ({ ...b, fit: scoreBuild(b, hw) })).sort((a, b) => b.fit.rank - a.fit.rank);
   return cat;
 });
 

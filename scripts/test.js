@@ -100,14 +100,16 @@ test('builds: .cmd goes through cmd.exe, .sh through bash', () => {
 
 // ---- scoring ----
 const PCS = {
-  amd16: { ramGB: 32, vramGB: 16, likelyMeshShaders: true, gpuVendor: 'amd', cpuCores: 8 },
-  rtx3050: { ramGB: 16, vramGB: 4, likelyMeshShaders: true, gpuVendor: 'nvidia', cpuCores: 6 },
-  rx580: { ramGB: 16, vramGB: 8, likelyMeshShaders: false, gpuVendor: 'amd', cpuCores: 6 },
+  amd16: { gpu: 'AMD Radeon RX 7800 XT', ramGB: 32, vramGB: 16, likelyMeshShaders: true, gpuVendor: 'amd', cpuCores: 8 },
+  rtx3050: { gpu: 'NVIDIA GeForce RTX 3050 Laptop GPU', ramGB: 16, vramGB: 4, likelyMeshShaders: true, gpuVendor: 'nvidia', cpuCores: 6 },
+  rx580: { gpu: 'AMD Radeon RX 580', ramGB: 16, vramGB: 8, likelyMeshShaders: false, gpuVendor: 'amd', cpuCores: 6 },
+  rx9070: { gpu: 'AMD Radeon RX 9070 XT', ramGB: 32, vramGB: 16, likelyMeshShaders: true, gpuVendor: 'amd', cpuCores: 8 },
 };
-const top = (hw) => catalog.builds.map((b) => [b.id, scoreBuild(b, hw).score]).sort((a, b) => b[1] - a[1])[0][0];
+const top = (hw) => catalog.builds.map((b) => [b.id, scoreBuild(b, hw).rank]).sort((a, b) => b[1] - a[1])[0][0];
 test('scoring: each PC type gets its purpose-built build', () => {
   if (process.platform !== 'win32') return; // catalog's Windows builds dominate this check
-  assert.ok(['victory-amd', 'victory-rdna4'].includes(top(PCS.amd16)));
+  assert.strictEqual(top(PCS.amd16), 'victory-amd');
+  assert.strictEqual(top(PCS.rx9070), 'victory-rdna4');
   assert.strictEqual(top(PCS.rtx3050), 'victory-rtx3050');
   assert.strictEqual(top(PCS.rx580), 'victory-rx580');
 });
@@ -115,6 +117,12 @@ test('scoring: Best fit is the exception, not the rule', () => {
   if (process.platform !== 'win32') return;
   const best = catalog.builds.filter((b) => scoreBuild(b, PCS.amd16).verdict === 'Best fit').length;
   assert.ok(best <= 4, `${best} builds rated Best fit`);
+});
+
+test('scoring: GPU-family builds only rank up on that family', () => {
+  if (process.platform !== 'win32') return;
+  assert.notStrictEqual(scoreBuild(byId('victory-rdna4'), PCS.amd16).verdict, 'Best fit');
+  assert.strictEqual(scoreBuild(byId('victory-rdna4'), PCS.rx9070).verdict, 'Best fit');
 });
 
 // ---- catalog ----

@@ -45,7 +45,7 @@ function scoreBuild(build, hw) {
   const reasons = [];
   let score = 90;
   if (!build.platforms.includes(process.platform)) {
-    return { score: 0, verdict: 'Unsupported OS', reasons: [`Needs ${build.platforms.join('/')}`] };
+    return { score: 0, rank: -1, verdict: 'Unsupported OS', reasons: [`Needs ${build.platforms.join('/')}`] };
   }
   if (build.source) { score -= 5; reasons.push('Builds from source on first run (needs its toolchain)'); }
   if (r.minRamGB && hw.ramGB < r.minRamGB) { score -= 40; reasons.push(`Needs ${r.minRamGB} GB RAM (you have ${hw.ramGB} GB)`); }
@@ -55,14 +55,21 @@ function scoreBuild(build, hw) {
   if (r.meshShaders === false && hw.likelyMeshShaders) { score -= 15; reasons.push('Made for older GPUs; yours can run the standard builds'); }
   if (r.gpuVendor && hw.gpuVendor !== r.gpuVendor) { score -= 35; reasons.push(`Tuned for ${r.gpuVendor.toUpperCase()} GPUs`); }
   if (r.gpuVendor && hw.gpuVendor === r.gpuVendor) { score += 10; reasons.push(`Tuned for your ${r.gpuVendor.toUpperCase()} GPU`); }
+  // Builds aimed at one GPU family, e.g. { pattern: 'RX 9\d{3}', label: 'RX 9000-series' }.
+  if (r.gpuModel) {
+    const fits = new RegExp(r.gpuModel.pattern, 'i').test(hw.gpu || '');
+    if (fits) { score += 5; reasons.push(`Built for ${r.gpuModel.label} cards like yours`); }
+    else { score -= 20; reasons.push(`Built for ${r.gpuModel.label} cards`); }
+  }
   // A build aimed at small cards leaves performance on the table on a big one.
   if (r.minVramGB && r.minVramGB <= 6 && hw.vramGB >= 12) { score -= 8; reasons.push('Aimed at lower-end PCs'); }
   if (hw.cpuCores < 6) { score -= 10; reasons.push(`Only ${hw.cpuCores} CPU cores`); }
   if (build.tested && build.tested.status === 'pass') { score += 8; reasons.push('Passed testing'); }
   if (build.tested && build.tested.status === 'fail') { score -= 20; }
+  const rank = score; // uncapped, breaks ties between builds that both max out
   score = Math.max(0, Math.min(100, score));
   const verdict = score >= 95 ? 'Best fit' : score >= 75 ? 'Should run' : score >= 45 ? 'Marginal' : 'Not recommended';
-  return { score, verdict, reasons };
+  return { score, rank, verdict, reasons };
 }
 
 // Newest published release that carries a matching binary (repos may publish several products).

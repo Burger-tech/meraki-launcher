@@ -15,6 +15,7 @@ const SHOTS = [
   ['system', "document.querySelector('.nav[data-view=system]').click()"],
   ['narrow', '', { width: 980, height: 700 }],
   ['consent', 'showConsent()'],
+  ['keys-search', "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true })); document.querySelector('#search').value = 'amd'; document.querySelector('#search').dispatchEvent(new Event('input'))"],
   ['settings-privacy', "document.querySelector('.nav[data-view=settings]').click(); setTimeout(() => document.querySelector('main').scrollTop = 99999, 300)"],
 ];
 

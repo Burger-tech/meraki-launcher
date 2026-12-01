@@ -360,7 +360,11 @@
         "d3d12": true,
         "meshShaders": true,
         "minVramGB": 12,
-        "gpuVendor": "amd"
+        "gpuVendor": "amd",
+        "gpuModel": {
+          "pattern": "RX 9\\d{3}",
+          "label": "RX 9000-series (RDNA 4)"
+        }
       },
       "tested": null,
       "notes": "Targets RX 9000-series cards."
@@ -414,7 +418,11 @@
         "d3d12": true,
         "meshShaders": false,
         "minVramGB": 8,
-        "gpuVendor": "amd"
+        "gpuVendor": "amd",
+        "gpuModel": {
+          "pattern": "RX (4|5)\\d0\b|RX 5[5-9]0|Vega|RX 5\\d00",
+          "label": "older Radeon (RX 400/500, Vega, RX 5000)"
+        }
       },
       "tested": null,
       "prerelease": true,
@@ -445,7 +453,11 @@
         "d3d12": true,
         "meshShaders": true,
         "minVramGB": 4,
-        "gpuVendor": "nvidia"
+        "gpuVendor": "nvidia",
+        "gpuModel": {
+          "pattern": "RTX (20|30|40)50|GTX 16",
+          "label": "entry-level RTX"
+        }
       },
       "tested": null,
       "notes": "For 4 GB NVIDIA laptops."

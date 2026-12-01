@@ -22,7 +22,7 @@ const state = {
 const ok = async (v) => v;
 contextBridge.exposeInMainWorld('meraki', {
   scanHardware: () => ok(hw), getState: () => ok(state),
-  getCatalog: () => ok({ ...catalog, builds: catalog.builds.map((b) => ({ ...b, fit: scoreBuild(b, hw) })).sort((a, b) => b.fit.score - a.fit.score) }),
+  getCatalog: () => ok({ ...catalog, builds: catalog.builds.map((b) => ({ ...b, fit: scoreBuild(b, hw) })).sort((a, b) => b.fit.rank - a.fit.rank) }),
   pickGameDir: ok, install: ok, uninstall: ok, launch: ok, submit: ok, stop: ok, openPath: ok, logsDir: ok, openExternal: ok, winCtl: ok,
   checkBuildUpdates: () => ok(state.updates), platform: 'win32',
   getSettings: () => ok({ defaults: S.DEFAULTS, global: S.DEFAULTS, builds: state.buildSettings }),

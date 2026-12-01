@@ -151,7 +151,7 @@ function renderBuilds() {
   });
   const fps = (b) => ((state.perf || {})[b.id] || {}).medianFps || 0;
   const played = (b) => state.playtime[b.id] || 0;
-  const sorters = { fit: (a, b) => b.fit.score - a.fit.score, fps: (a, b) => fps(b) - fps(a) || b.fit.score - a.fit.score,
+  const sorters = { fit: (a, b) => b.fit.rank - a.fit.rank, fps: (a, b) => fps(b) - fps(a) || b.fit.score - a.fit.score,
     played: (a, b) => played(b) - played(a) || b.fit.score - a.fit.score, name: (a, b) => a.name.localeCompare(b.name) };
   list.sort(sorters[sortBy] || sorters.fit);
   $('#builds').innerHTML = list.map((b) => {
