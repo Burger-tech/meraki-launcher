@@ -6,21 +6,25 @@ const { spawn } = require('child_process');
 const extract = require('extract-zip');
 const { latestAsset } = require('./catalog');
 
-function download(url, dest, onProgress = () => {}, hops = 0) {
+// signal: optional AbortSignal; aborting rejects with an error whose name is 'AbortError'.
+function download(url, dest, onProgress = () => {}, hops = 0, signal) {
   return new Promise((resolve, reject) => {
-    https.get(url, { headers: { 'User-Agent': 'meraki-launcher' } }, (res) => {
+    if (signal && signal.aborted) return reject(Object.assign(new Error('Download cancelled'), { name: 'AbortError' }));
+    const req = https.get(url, { headers: { 'User-Agent': 'meraki-launcher' }, signal }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 5) {
-        res.resume(); return resolve(download(res.headers.location, dest, onProgress, hops + 1));
+        res.resume(); return resolve(download(res.headers.location, dest, onProgress, hops + 1, signal));
       }
       if (res.statusCode !== 200) { res.resume(); return reject(new Error(`Download failed (HTTP ${res.statusCode})`)); }
       const total = +res.headers['content-length'] || 0; let got = 0;
       const out = fs.createWriteStream(dest);
-      res.on('data', (c) => { got += c.length; onProgress(total ? got / total : -1, got); });
+      res.on('data', (c) => { got += c.length; onProgress(total ? got / total : -1, got, total); });
       res.on('error', reject);
       res.pipe(out);
       out.on('finish', () => out.close(() => (total && got !== total ? reject(new Error('Download was cut short')) : resolve(got))));
       out.on('error', reject);
-    }).on('error', reject);
+      res.on('aborted', () => reject(Object.assign(new Error('Download cancelled'), { name: 'AbortError' })));
+    });
+    req.on('error', (e) => reject(e.name === 'AbortError' ? Object.assign(new Error('Download cancelled'), { name: 'AbortError' }) : e));
   });
 }
 
@@ -61,7 +65,7 @@ function scriptCommand(target, args, interpreter) {
   return [target, args, {}];
 }
 
-async function installBuild(build, buildsDir, onProgress) {
+async function installBuild(build, buildsDir, onProgress, signal) {
   const asset = await latestAsset(build);
   const root = path.join(buildsDir, build.id);
   const dir = path.join(root, asset.tag);
@@ -70,7 +74,7 @@ async function installBuild(build, buildsDir, onProgress) {
   fs.mkdirSync(staging, { recursive: true });
   const file = path.join(root, asset.name + '.part');
   try {
-    await download(asset.url, file, onProgress);
+    await download(asset.url, file, onProgress, 0, signal);
     if (/[.]zip$/i.test(asset.name)) {
       await extract(file, { dir: staging });
       // Zips that wrap everything in one folder (source zips, some releases): flatten it.

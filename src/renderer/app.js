@@ -84,12 +84,22 @@ function testedBadge(t) {
 }
 
 const downloading = {};
+const dlStats = {}; // id -> { t0, got, total, rate }
+function dlLabel(id) {
+  const p = downloading[id], st = dlStats[id];
+  if (p == null || p < 0 || !st || !st.total) return 'Downloading…';
+  const mb = (n) => (n / 2 ** 20).toFixed(n > 100 * 2 ** 20 ? 0 : 1);
+  const left = st.rate > 0 ? Math.max(0, (st.total - st.got) / st.rate) : null;
+  const eta = left == null ? '' : left < 60 ? ` · ${Math.ceil(left)}s left` : ` · ${Math.ceil(left / 60)} min left`;
+  return `${Math.round(p * 100)}% · ${mb(st.got)}/${mb(st.total)} MB${st.rate ? ` · ${(st.rate / 2 ** 20).toFixed(1)} MB/s` : ''}${eta}`;
+}
 function actions(b, compact) {
   const inst = state.installed[b.id];
   const unsupported = b.fit.verdict === 'Unsupported OS';
   const upd = (state.updates || {})[b.id];
   if (downloading[b.id] != null) {
-    return `<div class="actions" data-id="${esc(b.id)}"><div class="dl"><i style="width:${Math.max(3, downloading[b.id] * 100)}%"></i><span>${downloading[b.id] < 0 ? 'Downloading…' : `Downloading ${Math.round(downloading[b.id] * 100)}%`}</span></div></div>`;
+    return `<div class="actions" data-id="${esc(b.id)}"><div class="dl"><i style="width:${Math.max(3, downloading[b.id] * 100)}%"></i><span>${dlLabel(b.id)}</span></div>
+      <button class="ghost icon" data-a="cancel" title="Cancel download" aria-label="Cancel download">✕</button></div>`;
   }
   if (!inst) {
     return `<div class="actions" data-id="${esc(b.id)}"><button class="primary" data-a="install" ${unsupported ? 'disabled' : ''}>Download</button>
@@ -199,10 +209,13 @@ async function onAction(e) {
     if (a === 'folder') return M.openPath(state.installed[id].dir);
     if (a === 'log') return M.openPath(state.lastLog[id]);
     if (a === 'stop') { await M.stop(id); return; }
+    if (a === 'cancel') { await M.cancelInstall(id); return; }
     if (a === 'uninstall' && !confirm(`Remove ${b.name}? Your playtime is kept.`)) return;
     if (a === 'install') {
       downloading[id] = -1; renderBuilds();
-      try { await M.install(b); toast(`${b.name} is ready to play`); } finally { delete downloading[id]; }
+      try { await M.install(b); toast(`${b.name} is ready to play`); }
+      catch (err) { if (/cancelled/i.test(err.message)) { toast(`${b.name} download cancelled`); } else throw err; }
+      finally { delete downloading[id]; delete dlStats[id]; }
     }
     if (a === 'uninstall') { await M.uninstall(id); toast(`${b.name} removed`); }
     if (a === 'launch') {
@@ -218,15 +231,21 @@ $('#builds').onclick = onAction;
 $('#featured').onclick = onAction;
 
 let lastPaint = 0;
-M.onProgress(({ id, p }) => {
+M.onProgress(({ id, p, got, total }) => {
   if (id === '__update') { if (p >= 0) $('#updateBtn').textContent = `Updating ${Math.round(p * 100)}%`; return; }
   downloading[id] = p;
   const now = Date.now();
+  if (got != null) {
+    const st = dlStats[id] || (dlStats[id] = { t0: now, got: 0, total, rate: 0, lastT: now, lastGot: 0 });
+    st.got = got; st.total = total;
+    const dt = (now - st.lastT) / 1000;
+    if (dt >= 0.5) { const inst = (got - st.lastGot) / dt; st.rate = st.rate ? st.rate * 0.7 + inst * 0.3 : inst; st.lastT = now; st.lastGot = got; }
+  }
   if (now - lastPaint < 120) return; // repaint at most ~8x/second
   lastPaint = now;
   document.querySelectorAll(`[data-id="${CSS.escape(id)}"] .dl`).forEach((el) => {
     el.querySelector('i').style.width = `${Math.max(3, p * 100)}%`;
-    el.querySelector('span').textContent = p < 0 ? 'Downloading…' : `Downloading ${Math.round(p * 100)}%`;
+    el.querySelector('span').textContent = dlLabel(id);
   });
 });
 M.onRunning(async ({ id, running: r, secs, error, phase, tail, perf, bench, hints }) => {

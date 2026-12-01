@@ -285,3 +285,7 @@ select option { background: #1c0d30; }
 .onboard li.done .ob-n { background: rgba(63, 240, 224, .16); color: var(--teal); }
 .onboard li b { display: block; margin-bottom: 2px; }
 .primary.sm { padding: 7px 14px; font-size: 13px; margin-top: 8px; }
+
+.dl span { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; }
+.dl span { color: #fff; text-shadow: 0 1px 3px rgba(13, 6, 24, .85), 0 0 1px rgba(13, 6, 24, .9); font-weight: 700; }
+.dl i { opacity: .75; }

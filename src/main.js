@@ -166,17 +166,24 @@ ipcMain.handle('game:pick', async () => {
   return { dir, check };
 });
 
-const installing = new Set();
+const installing = new Map(); // build id -> AbortController
 ipcMain.handle('build:install', async (_e, build) => {
   if (installing.has(build.id)) throw new Error('Already downloading');
   if (children.has(build.id)) throw new Error('Close the game before updating');
-  installing.add(build.id);
+  const ctl = new AbortController();
+  installing.set(build.id, ctl);
   try {
-    const inst = await B.installBuild(build, BUILDS_DIR, (p) => send('progress', { id: build.id, p }));
+    let last = 0;
+    const inst = await B.installBuild(build, BUILDS_DIR, (p, got, total) => {
+      const now = Date.now(); if (now - last < 100 && p < 1) return; last = now; // ~10 updates/s is plenty
+      send('progress', { id: build.id, p, got, total });
+    }, ctl.signal);
     const s = readState(); s.installed[build.id] = inst; if (s.updates) delete s.updates[build.id]; writeState(s);
     return inst;
   } finally { installing.delete(build.id); }
 });
+
+ipcMain.handle('build:cancel', (_e, id) => { const c = installing.get(id); if (c) c.abort(); return !!c; });
 
 ipcMain.handle('build:uninstall', (_e, id) => {
   if (children.has(id)) throw new Error('Close the game first');

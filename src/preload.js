@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('meraki', {
   launch: call('build:launch'),
   submit: call('build:submit'),
   stop: call('build:stop'),
+  cancelInstall: call('build:cancel'),
   checkBuildUpdates: call('build:checkUpdates'),
   openPath: call('open:path'),
   logsDir: call('logs:dir'),
