@@ -15,6 +15,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
+      - name: Cache electron-builder tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/electron-builder
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: eb-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - name: Arch packaging tools (bsdtar for the pacman target)
         if: runner.os == 'Linux'
