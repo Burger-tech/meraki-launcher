@@ -69,7 +69,7 @@ async function latestAsset(build, token) {
   const rels = await getJSON(`https://api.github.com/repos/${build.repo}/releases?per_page=30`, token);
   const pat = typeof build.assetPattern === 'object' ? build.assetPattern[process.platform] : build.assetPattern;
   const re = new RegExp(pat || '[.]zip$', 'i');
-  for (const rel of rels.filter((r) => !r.draft && !r.prerelease)) {
+  for (const rel of rels.filter((r) => !r.draft && (build.prerelease || !r.prerelease))) {
     const asset = (rel.assets || []).find((a) => re.test(a.name));
     if (asset) return { tag: rel.tag_name, name: asset.name, url: asset.browser_download_url, id: asset.id };
   }

@@ -316,6 +316,269 @@
         "VICTORY_GAME_DIR": "${gameDir}"
       },
       "tested": null
+    },
+    {
+      "id": "victory-unified",
+      "name": "VIctory Unified",
+      "repo": "Keel62155/VIctoryUnified",
+      "description": "Enhanced VIctory fork combining performance work, better NVIDIA compatibility, advanced shader translation and rendering fixes from several community projects.",
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "^VIctoryUnified.*[.]zip$",
+      "launch": {
+        "win32": "VIctoryUnified.exe"
+      },
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "d3d12": true,
+        "meshShaders": true,
+        "minVramGB": 8
+      },
+      "tested": null
+    },
+    {
+      "id": "victory-rdna4",
+      "name": "VIctory RDNA4 (golosa-plus)",
+      "repo": "HexNomad23/victory-rdna4-0326",
+      "description": "VIctory runtime built for AMD RDNA 4 cards, with an auto launcher.",
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "AutoLauncher[.]zip$",
+      "launch": {
+        "win32": "VIctoryLauncher.exe"
+      },
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "d3d12": true,
+        "meshShaders": true,
+        "minVramGB": 12,
+        "gpuVendor": "amd"
+      },
+      "tested": null,
+      "notes": "Targets RX 9000-series cards."
+    },
+    {
+      "id": "miranda",
+      "name": "Miranda",
+      "repo": "OBERON-gg/miranda",
+      "description": "RTX-tuned VIctory: Series X at 1440p with DLSS and frame generation, F1 settings and F3 stats; about 26-30 fps on an RTX 5070 per its author.",
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "^miranda[.]exe$",
+      "launch": {
+        "win32": "miranda.exe",
+        "args": [
+          "run",
+          "${titleExe}",
+          "--execute"
+        ]
+      },
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "d3d12": true,
+        "meshShaders": true,
+        "minVramGB": 12,
+        "gpuVendor": "nvidia"
+      },
+      "tested": null
+    },
+    {
+      "id": "victory-rx580",
+      "name": "VIctory RX 580 (Old Wolf)",
+      "repo": "bymsec/victory-rx580",
+      "description": "Runs on GPUs without mesh shaders; tested on an RX 580 8 GB. Includes the Old Wolf launcher.",
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "^OldWolf.*[.]zip$",
+      "launch": {
+        "win32": "OldWolf.exe"
+      },
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "d3d12": true,
+        "meshShaders": false,
+        "minVramGB": 8,
+        "gpuVendor": "amd"
+      },
+      "tested": null,
+      "prerelease": true,
+      "notes": "Pre-release builds. The pick for older cards without mesh shaders."
+    },
+    {
+      "id": "victory-rtx3050",
+      "name": "VIctory RTX 3050 4 GB",
+      "repo": "ImTaneax/VIctory-RTX3050-4gb",
+      "description": "Tuned and measured on an RTX 3050 Laptop 4 GB, i5-12450H and 16 GB RAM.",
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "^victory[.]exe$",
+      "launch": {
+        "win32": "victory.exe",
+        "args": [
+          "run",
+          "${titleExe}",
+          "--execute"
+        ]
+      },
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "d3d12": true,
+        "meshShaders": true,
+        "minVramGB": 4,
+        "gpuVendor": "nvidia"
+      },
+      "tested": null,
+      "notes": "For 4 GB NVIDIA laptops."
+    },
+    {
+      "id": "bigcheese",
+      "name": "VIctory BigCheese",
+      "repo": "computermakemegta6/VIctory-BigCheese",
+      "description": "cool_fox-based fork tuned for 16 GB RAM PCs: launchers by RAM size, FSR frame generation, crash and steering fixes.",
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "^VIctory-BigCheese-win64[.]zip$",
+      "launch": {
+        "win32": "BigCheese-Launcher.cmd"
+      },
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "d3d12": true,
+        "meshShaders": true,
+        "minVramGB": 8
+      },
+      "tested": null,
+      "prerelease": true,
+      "notes": "Pre-release builds. Other-Launchers has presets for 8 GB VRAM and ray tracing."
+    },
+    {
+      "id": "vertex",
+      "name": "Vertex",
+      "repo": "proneonn/Vertex",
+      "description": "VIctory fork integrating several forks' work, with its own launcher.",
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "^Vertex-Windows-x64[.]zip$",
+      "launch": {
+        "win32": "Vertex-Launcher.exe"
+      },
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "d3d12": true,
+        "meshShaders": true,
+        "minVramGB": 8
+      },
+      "tested": null
+    },
+    {
+      "id": "nvidia-hybrid",
+      "name": "VIctory NVIDIA Hybrid",
+      "repo": "Bebrik229/VIctory-NVIDIA-Hybrid",
+      "description": "RTX 12 GB fork: descriptor-limit bypass, shader and colour fixes, native D3D12 barriers. Author reports up to 16 fps at 1080p.",
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "^VIctory-NVIDIA-Hybrid-win64[.]zip$",
+      "launch": {
+        "win32": "run-nvidia-fast.bat"
+      },
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "d3d12": true,
+        "meshShaders": true,
+        "minVramGB": 12,
+        "gpuVendor": "nvidia"
+      },
+      "tested": null
+    },
+    {
+      "id": "kaynvi",
+      "name": "KaynVI",
+      "repo": "Caionickpi/KaynVI-Fork-GTA6",
+      "description": "VIctory fork tuned for mid-range PCs with up to 8 GB VRAM (RX 7600 / RTX 4060 class).",
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "^victory[.]exe$",
+      "launch": {
+        "win32": "victory.exe",
+        "args": [
+          "run",
+          "${titleExe}",
+          "--execute"
+        ]
+      },
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "d3d12": true,
+        "meshShaders": true,
+        "minVramGB": 8
+      },
+      "tested": null,
+      "notes": "Good mid-range pick for either vendor."
+    },
+    {
+      "id": "zexulz",
+      "name": "zexulz port",
+      "repo": "zexulz/zexulz-port",
+      "description": "Tuned for 8 GB GPUs and Intel hybrid CPUs: shaders preloaded before start, P-core thread placement, 8 GB memory fixes.",
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "^victory[.]exe$",
+      "launch": {
+        "win32": "victory.exe",
+        "args": [
+          "run",
+          "${titleExe}",
+          "--execute"
+        ]
+      },
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "d3d12": true,
+        "meshShaders": true,
+        "minVramGB": 8
+      },
+      "tested": null,
+      "notes": "Best on Intel 12th-gen or newer CPUs."
     }
   ]
 }
