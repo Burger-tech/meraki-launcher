@@ -3,6 +3,7 @@ const call = (ch) => (...a) => ipcRenderer.invoke(ch, ...a);
 
 contextBridge.exposeInMainWorld('meraki', {
   scanHardware: call('hw:scan'),
+  readiness: call('hw:readiness'),
   getState: call('state:get'),
   getCatalog: call('catalog:get'),
   pickGameDir: call('game:pick'),

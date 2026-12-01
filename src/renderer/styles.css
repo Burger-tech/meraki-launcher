@@ -241,3 +241,25 @@ select option { background: #1c0d30; }
 .tools { display: flex; gap: 8px; align-items: center; }
 .tools select { padding: 9px 12px; }
 @media (max-width: 1100px) { #search { width: 170px; } }
+
+/* My system readiness */
+.ready-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); gap: 16px; margin-top: 18px; }
+@media (max-width: 1100px) { .ready-grid { grid-template-columns: 1fr; } }
+.ready-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; }
+.ready-head { display: flex; align-items: center; gap: 10px; font-size: 17px; margin-bottom: 8px; }
+.ready-dot, .ck { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; }
+.pass .ready-dot, li.pass .ck { background: rgba(63, 240, 224, .16); color: var(--teal); }
+.warn .ready-dot, li.warn .ck { background: rgba(255, 211, 110, .16); color: var(--gold); }
+.fail .ready-dot, li.fail .ck { background: rgba(255, 84, 112, .16); color: var(--bad); }
+.checks { list-style: none; margin: 0; padding: 0; }
+.checks li { display: flex; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+.checks li > div { flex: 1; min-width: 0; }
+.ck-row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.ck-row span { color: var(--dim); text-align: right; }
+.ck-fix { font-size: 12.5px; color: var(--dim); margin-top: 4px; line-height: 1.45; }
+.ready-card.rec { display: flex; flex-direction: column; gap: 8px; align-self: start;
+  background: linear-gradient(160deg, rgba(255, 180, 92, .16), rgba(255, 46, 136, .12) 55%, rgba(123, 44, 191, .18)); border-color: rgba(255, 122, 69, .3); }
+.rec-main { font-size: 24px; font-weight: 800; }
+.rec-sub { color: var(--dim); font-size: 13px; }
+.ready-card.rec p { margin: 4px 0; }
+.ready-card.rec .primary { align-self: flex-start; margin-top: 4px; }

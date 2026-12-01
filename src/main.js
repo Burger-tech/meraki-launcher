@@ -48,6 +48,7 @@ let hwCache;
 async function scanHardware() {
   if (hwCache) return hwCache;
   const [cpu, mem, gfx, os, disks] = await Promise.all([si.cpu(), si.mem(), si.graphics(), si.osInfo(), si.fsSize()]);
+  const disp = (gfx.displays || []).find((d) => d.main) || (gfx.displays || [])[0] || {};
   const gpus = (gfx.controllers || []).filter((g) => !/basic render|microsoft remote/i.test(g.model || ''));
   const gpu = gpus.sort((a, b) => (b.vram || 0) - (a.vram || 0))[0] || {};
   const vendor = (gpu.vendor || '').replace(/advanced micro devices,? inc\.?/i, 'AMD').replace(/ corporation/i, '');
@@ -62,12 +63,15 @@ async function scanHardware() {
     likelyMeshShaders,
     gpuVendor: /nvidia|geforce|rtx/i.test(model) ? 'nvidia' : /\bamd\b|radeon|\bati\b/i.test(model) ? 'amd' : /intel|\barc\b/i.test(model) ? 'intel' : 'other',
     freeDiskGB: Math.round(Math.max(0, ...disks.map((d) => d.available || 0)) / 2 ** 30),
+    swapGB: Math.round((mem.swaptotal || 0) / 2 ** 30), osBuild: Number(os.build) || null,
+    display: disp.currentResX ? { width: disp.currentResX, height: disp.currentResY, hz: disp.currentRefreshRate } : null,
   };
   return hwCache;
 }
 
 // ---------- IPC ----------
 ipcMain.handle('hw:scan', scanHardware);
+ipcMain.handle('hw:readiness', async () => { const hw = await scanHardware(); const R = require('./readiness'); return { hw, checks: R.checks(hw), recommend: R.recommend(hw) }; });
 ipcMain.handle('state:get', () => readState());
 ipcMain.handle('logs:dir', () => LOGS_DIR);
 ipcMain.handle('build:preflight', async () => {

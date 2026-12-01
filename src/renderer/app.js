@@ -242,9 +242,9 @@ M.onRunning(async ({ id, running: r, secs, error, phase, tail, perf, bench, hint
 
 function renderSystem(hw) {
   $('#hwChip').textContent = `${hw.gpu} · ${hw.ramGB} GB RAM`;
-  const stats = [['OS', hw.os], ['CPU', `${hw.cpu} (${hw.cpuCores} cores)`], ['GPU', hw.gpu], ['VRAM', `${hw.vramGB} GB`],
-    ['RAM', `${hw.ramGB} GB`], ['Mesh shaders', hw.likelyMeshShaders ? 'Likely supported' : 'Unlikely'], ['Free disk', `${hw.freeDiskGB} GB`]];
+  const stats = [['Operating system', hw.os], ['Processor', hw.cpu], ['Graphics', hw.gpu]];
   $('#sys').innerHTML = stats.map(([k, v]) => `<div class="stat"><span class="label">${k}</span><b>${esc(v)}</b></div>`).join('');
+  renderReadiness();
 }
 
 function dayKey(t) { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; }
@@ -318,3 +318,31 @@ $('#updateBtn').onclick = async () => { $('#updateBtn').textContent = 'Downloadi
   if (u) $('#version').textContent = `v${u.current}${u.dev ? ' (dev)' : ''}`;
   if (u && u.available) { const b = $('#updateBtn'); b.textContent = `Update to v${u.latest}`; b.classList.remove('hidden'); }
 })();
+
+// ----- My system: readiness checks + recommended settings -----
+const RES_LABEL = (r) => r ? r.replace('x', ' × ') : 'build default';
+async function renderReadiness() {
+  const r = await M.readiness().catch(() => null);
+  if (!r) return;
+  const icon = { pass: '✓', warn: '!', fail: '✕' };
+  const fails = r.checks.filter((c) => c.status === 'fail').length, warns = r.checks.filter((c) => c.status === 'warn').length;
+  const verdict = fails ? ['fail', `${fails} problem${fails > 1 ? 's' : ''} to fix`] : warns ? ['warn', `Ready, with ${warns} thing${warns > 1 ? 's' : ''} to watch`] : ['pass', 'Ready to play'];
+  const rec = r.recommend;
+  const box = document.getElementById('ready') || Object.assign(document.createElement('div'), { id: 'ready' });
+  $('#sys').before(box);
+  box.innerHTML = `<div class="ready-grid">
+    <div class="ready-card"><div class="ready-head ${verdict[0]}"><span class="ready-dot">${icon[verdict[0]]}</span><b>${verdict[1]}</b></div>
+      <ul class="checks">${r.checks.map((c) => `<li class="${c.status}"><span class="ck">${icon[c.status]}</span>
+        <div><div class="ck-row"><b>${esc(c.label)}</b><span>${esc(c.value)}</span></div>${c.fix ? `<div class="ck-fix">${esc(c.fix)}</div>` : ''}</div></li>`).join('')}</ul></div>
+    <div class="ready-card rec"><div class="label">Recommended for this PC</div>
+      <div class="rec-main">${rec.console === 'series-s' ? 'Series S' : 'Series X'} · ${RES_LABEL(rec.resolution)}</div>
+      <div class="rec-sub">Ray tracing ${rec.rayTracing ? 'on' : 'off'}${r.hw.display ? ` · your display is ${r.hw.display.width} × ${r.hw.display.height} at ${r.hw.display.hz} Hz` : ''}</div>
+      <p class="dim small">${esc(rec.why)}</p>
+      <button class="primary" id="applyRec">Apply to game settings</button>
+      <div class="dim small">Resolution and ray tracing apply to builds that support them.</div></div>
+  </div>`;
+  $('#applyRec').onclick = async () => {
+    await M.setSettings({ console: rec.console, resolution: rec.resolution, rayTracing: rec.rayTracing });
+    toast('Recommended settings applied. Change them any time in Game settings.');
+  };
+}
