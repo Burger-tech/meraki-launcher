@@ -1,0 +1,35 @@
+// Mock of the preload API with sample data, for scripts/ui-snapshot.js. No real installs or launches.
+const { contextBridge } = require('electron');
+const catalog = require('../catalog.json');
+const S = require('../src/settings');
+const now = Date.now(), day = 86400e3;
+const hw = { os: 'Windows 11 Pro', platform: 'win32', cpu: 'AMD Ryzen 7 7800X3D', cpuCores: 8, ramGB: 32, gpu: 'AMD Radeon RX 7800 XT', vramGB: 16, likelyMeshShaders: true, gpuVendor: 'amd', freeDiskGB: 812 };
+const { scoreBuild } = require('../src/catalog');
+const sessions = [];
+[[0, 5400, 'victory', 28.4], [1, 3600, 'victory-amd', 31.2], [2, 2400, 'victory', 26.0], [4, 7200, 'victory-amd', 33.1], [6, 1800, 'meraki', 0], [9, 4200, 'victory-amd', 30.4], [12, 3000, 'victory', 24.9]]
+  .forEach(([d, secs, id, fps]) => sessions.push({ id, tag: 'v1', start: now - d * day - 3600e3, secs, kind: 'play', perf: fps ? { medianFps: fps, lowFps: +(fps * 0.8).toFixed(1), medianMs: +(1000 / fps).toFixed(1) } : null }));
+sessions.push({ id: 'victory-hydra', tag: 'stage16', start: now - 2 * 3600e3, secs: 90, kind: 'benchmark', perf: { medianFps: 18.2, lowFps: 14.0, medianMs: 54.9 } });
+const state = {
+  gameDir: 'C:\\Games\\Title', gameCheck: { config: true, title: true, common: true, levels: true, audio: true },
+  installed: { victory: { tag: 'build-6', dir: 'x', size: 6.4e6 }, 'victory-amd': { tag: 'v2026.11.30.8', dir: 'x', size: 1.05e8 }, 'victory-hydra': { tag: 'stage15', dir: 'x', size: 1.3e7 } },
+  updates: { 'victory-hydra': 'stage16' },
+  playtime: { victory: 13200, 'victory-amd': 15000, meraki: 1800 }, sessions,
+  perf: { victory: { medianFps: 28.4, lowFps: 22.7, medianMs: 35.2, at: now, tag: 'build-6', console: 'series-x', renderer: 'hardware' },
+    'victory-amd': { medianFps: 31.2, lowFps: 25.0, medianMs: 32.1, at: now, tag: 'v2026.11.30.8', console: 'series-x', renderer: 'hardware' },
+    'victory-hydra': { medianFps: 18.2, lowFps: 14.0, medianMs: 54.9, at: now, tag: 'stage15', console: 'series-s', renderer: 'hardware' } },
+  buildSettings: { 'victory-hydra': { enabled: true, console: 'series-s' } }, lastLog: { victory: 'x' },
+};
+const ok = async (v) => v;
+contextBridge.exposeInMainWorld('meraki', {
+  scanHardware: () => ok(hw), getState: () => ok(state),
+  getCatalog: () => ok({ ...catalog, builds: catalog.builds.map((b) => ({ ...b, fit: scoreBuild(b, hw) })).sort((a, b) => b.fit.score - a.fit.score) }),
+  pickGameDir: ok, install: ok, uninstall: ok, launch: ok, submit: ok, stop: ok, openPath: ok, logsDir: ok, openExternal: ok, winCtl: ok,
+  checkBuildUpdates: () => ok(state.updates), platform: 'win32',
+  getSettings: () => ok({ defaults: S.DEFAULTS, global: S.DEFAULTS, builds: state.buildSettings }),
+  setSettings: ok, resetSettings: ok, setBuildSettings: ok, pickFolder: ok,
+  previewLaunch: (b) => { const env = {}; const args = S.apply(b, (b.launch.args || []).map((a) => a.replace('${titleExe}', '<game exe>')), env, S.effective(S.DEFAULTS, state.buildSettings[b.id])); return ok({ cli: S.usesVictoryCli(b), command: [b.launch.win32, ...args].join(' '), env }); },
+  getTelemetry: () => ok({ asked: process.env.MOCK_ASKED === '1', enabled: false, queued: 0, configured: false, sample: { v: 1, build: { id: 'example-build' }, perf: { medianFps: 30 } } }),
+  setTelemetry: ok,
+  checkUpdate: () => ok({ available: false, dev: true, current: '0.1.0' }), applyUpdate: ok,
+  onProgress: () => {}, onRunning: () => {},
+});

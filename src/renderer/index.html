@@ -118,6 +118,24 @@
     </main>
   </div>
   <div id="toast" class="toast hidden"></div>
+  <div id="consent" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
+    <div class="sheet consent">
+      <div><div class="eyebrow">Help improve Meraki</div><h2 id="consentTitle">Share anonymous performance data?</h2></div>
+      <p>When a play session ends, the launcher can send how the build ran on your hardware. This helps us tell people which builds work best on which PCs, and decide which builds get a Tested badge.</p>
+      <div class="consent-grid">
+        <div><div class="label">Sent</div><ul>
+          <li>Build name and version</li><li>Frame rate (median, low, max) and session length</li>
+          <li>Game settings you used (profile, renderer, resolution, ray tracing)</li>
+          <li>Hardware models: GPU, VRAM, CPU, RAM, OS version</li><li>A random ID for this install</li></ul></div>
+        <div><div class="label">Never sent</div><ul>
+          <li>Your name, account or email</li><li>File or folder paths</li><li>Game files or saves</li>
+          <li>Anything if you choose No</li></ul></div>
+      </div>
+      <details><summary>See an example report</summary><code id="consentSample"></code></details>
+      <p class="dim small">You can change this any time in Game settings → Privacy. Turning it off deletes anything not yet sent and forgets the random ID.</p>
+      <div class="sheet-foot"><button class="ghost" id="consentNo">No thanks</button><button class="primary" id="consentYes">Share anonymously</button></div>
+    </div>
+  </div>
   <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="sheet">
       <div class="sheet-head"><div><div class="eyebrow">Game settings</div><h2 id="modalTitle"></h2></div><button class="ghost icon" id="modalClose" aria-label="Close">✕</button></div>
@@ -129,5 +147,6 @@
   </div>
   <script src="app.js"></script>
   <script src="settings-ui.js"></script>
+  <script src="telemetry-ui.js"></script>
 </body>
 </html>

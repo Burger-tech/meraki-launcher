@@ -100,6 +100,7 @@ function actions(b, compact) {
     ${compact ? '' : `<div class="more"><button class="ghost icon" data-a="menu" aria-label="More actions">⋯</button>
       <div class="menu hidden">
         <button data-a="settings">Game settings…</button>
+        <button data-a="bench" title="Runs the build for 90 seconds, then closes it and records the frame rate">Measure performance (90 s)</button>
         <button data-a="folder">Open folder</button>
         <button data-a="log" ${(state.lastLog || {})[b.id] ? '' : 'disabled'}>View last log</button>
         ${upd ? '' : '<button data-a="install">Reinstall</button>'}
@@ -108,17 +109,36 @@ function actions(b, compact) {
       </div></div>`}</div>`;
 }
 
-function renderFeatured(best) {
+function perfLine(id) {
+  const p = (state.perf || {})[id];
+  if (!p) return '';
+  const tier = p.medianFps >= 30 ? 'good' : p.medianFps >= 20 ? 'ok' : 'low';
+  const prof = p.console === 'series-s' ? 'Series S' : 'Series X';
+  return `<div class="perf ${tier}" title="Measured from the game's log on ${new Date(p.at).toLocaleString()} (${esc(p.tag)}, ${prof}, ${p.renderer === 'warp' ? 'WARP' : 'hardware'}). Low = 5th percentile of per-second readings.">
+    <span class="perf-fps"><b>${p.medianFps}</b> fps</span><span class="perf-sub">${p.medianMs} ms · low ${p.lowFps} fps · on your PC</span></div>`;
+}
+
+// Featured pick: the fastest build actually measured on this PC; otherwise the top hardware fit.
+function pickFeatured() {
+  const ok = catalog.builds.filter((b) => b.fit.verdict !== 'Unsupported OS');
+  const measured = ok.filter((b) => (state.perf || {})[b.id]).sort((a, b) => state.perf[b.id].medianFps - state.perf[a.id].medianFps);
+  return measured.length ? { build: measured[0], why: 'Fastest on your PC' } : ok.length ? { build: ok[0], why: 'Best match for your PC' } : null;
+}
+
+function renderFeatured(pick) {
   const el = $('#featured');
-  if (!best) { el.innerHTML = ''; return; }
-  el.innerHTML = `<span class="tag">Best for your PC</span><h2>${esc(best.name)}</h2>
-    <div class="row">${testedBadge(best.tested)}<span class="badge fit-hi">${esc(best.fit.verdict)}</span></div>
-    ${actions(best, true)}`;
+  if (!pick) { el.innerHTML = ''; return; }
+  const b = pick.build;
+  el.innerHTML = `<span class="tag">${pick.why}</span><h2>${esc(b.name)}</h2>
+    <p class="feat-desc">${esc(b.description)}</p>
+    ${perfLine(b.id)}
+    ${actions(b, true)}`;
 }
 
 function renderBuilds() {
-  const best = catalog.builds.find((b) => b.fit.verdict !== 'Unsupported OS');
-  renderFeatured(best);
+  const pick = pickFeatured();
+  const best = pick && pick.build;
+  renderFeatured(pick);
   renderSidebar();
   const list = catalog.builds.filter((b) => {
     if (filter === 'fit' && !['Best fit', 'Should run'].includes(b.fit.verdict)) return false;
@@ -137,6 +157,7 @@ function renderBuilds() {
       <p class="desc">${esc(b.description)}</p>
       ${b.fit.reasons.length ? `<ul class="reasons">${b.fit.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
       ${b.notes ? `<div class="note">${esc(b.notes)}</div>` : ''}
+      ${perfLine(b.id)}
       <div class="meta">${inst ? `<span>Installed ${esc(inst.tag)}${inst.size ? ' · ' + fmtSize(inst.size) : ''}</span>` : ''}${(state.updates || {})[b.id] ? `<span class="upd">${esc(state.updates[b.id])} available</span>` : ''}<span>Played ${fmtTime(state.playtime[b.id] || 0)}</span></div>
       ${actions(b)}</article>`;
   }).join('') || '<div class="empty">No builds match.</div>';
@@ -152,11 +173,20 @@ async function onAction(e) {
   const id = btn.closest('[data-id]').dataset.id;
   const b = catalog.builds.find((x) => x.id === id);
   const a = btn.dataset.a;
-  if (a === 'menu') { const m = btn.nextElementSibling; const open = m.classList.contains('hidden'); closeMenus(); m.classList.toggle('hidden', !open); return; }
+  if (a === 'menu') {
+    const m = btn.nextElementSibling; const open = m.classList.contains('hidden'); closeMenus();
+    if (open) { m.classList.remove('hidden'); m.classList.toggle('down', btn.getBoundingClientRect().top - m.offsetHeight < 60); }
+    return;
+  }
   closeMenus();
   try {
     if (a === 'repo') return M.openExternal(`https://github.com/${b.sourceRepo || b.repo}`);
     if (a === 'settings') return openBuildSettings(b);
+    if (a === 'bench') {
+      if (!state.gameDir) { toast('Choose your game files folder first'); return; }
+      await M.launch(b, { benchmarkSecs: 90 }); running[id] = true;
+      toast(`Measuring ${b.name} for 90 seconds. It closes by itself; don't close it early.`, 6000);
+    }
     if (a === 'folder') return M.openPath(state.installed[id].dir);
     if (a === 'log') return M.openPath(state.lastLog[id]);
     if (a === 'stop') { await M.stop(id); return; }
@@ -188,12 +218,15 @@ M.onProgress(({ id, p }) => {
     el.querySelector('span').textContent = p < 0 ? 'Downloading…' : `Downloading ${Math.round(p * 100)}%`;
   });
 });
-M.onRunning(async ({ id, running: r, secs, error, phase, tail }) => {
+M.onRunning(async ({ id, running: r, secs, error, phase, tail, perf, bench }) => {
   running[id] = r;
   const name = (catalog.builds.find((b) => b.id === id) || {}).name || id;
   if (phase === 'setup') toast(`Running ${name}'s first-time setup. This can take a while…`, 8000);
   else if (error) toast(`${name} stopped: ${error}${tail ? '\n\n' + tail : ''}\n\nOpen ⋯ → View last log for details.`, 12000);
-  else if (!r && secs != null) toast(`${name} session ended · ${fmtTime(secs)}`);
+  else if (!r && secs != null) {
+    toast(perf ? `${name}: ${perf.medianFps} fps median (${perf.medianMs} ms), low ${perf.lowFps} fps · measured over ${fmtTime(secs)}`
+      : bench ? `${name} closed after ${fmtTime(secs)}, but its log had no frame-rate readings to measure.` : `${name} session ended · ${fmtTime(secs)}`, 8000);
+  }
   state = await M.getState(); renderBuilds();
 });
 
@@ -204,13 +237,46 @@ function renderSystem(hw) {
   $('#sys').innerHTML = stats.map(([k, v]) => `<div class="stat"><span class="label">${k}</span><b>${esc(v)}</b></div>`).join('');
 }
 
+function dayKey(t) { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; }
+
+function playChart(sessions) {
+  const days = [];
+  for (let i = 13; i >= 0; i--) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - i); days.push({ d, key: dayKey(d), secs: 0 }); }
+  const idx = Object.fromEntries(days.map((x, i) => [x.key, i]));
+  for (const s of sessions) if (s.kind !== 'benchmark' && idx[dayKey(s.start)] != null) days[idx[dayKey(s.start)]].secs += s.secs;
+  const max = Math.max(1, ...days.map((x) => x.secs));
+  const W = 700, H = 150, bw = W / days.length;
+  const bars = days.map((x, i) => {
+    const h = x.secs ? Math.max(4, (x.secs / max) * (H - 28)) : 2;
+    const label = x.d.toLocaleDateString(undefined, { weekday: 'narrow' });
+    return `<g><title>${x.d.toLocaleDateString()} · ${fmtTime(x.secs)}</title>
+      <rect x="${i * bw + 6}" y="${H - 18 - h}" width="${bw - 12}" height="${h}" rx="5" fill="${x.secs ? 'url(#ptGrad)' : 'rgba(255,255,255,.08)'}"/>
+      <text x="${i * bw + bw / 2}" y="${H - 3}" text-anchor="middle">${label}</text></g>`;
+  }).join('');
+  const week = days.slice(7).reduce((a, x) => a + x.secs, 0);
+  return `<div class="chart-card"><div class="chart-head"><span class="label">Last 14 days</span><span class="dim small">This week ${fmtTime(week)}</span></div>
+    <svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Playtime per day for the last 14 days">
+      <defs><linearGradient id="ptGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd36e"/><stop offset=".5" stop-color="#ff7a45"/><stop offset="1" stop-color="#ff2e88"/></linearGradient></defs>
+      ${bars}</svg></div>`;
+}
+
 function renderPlaytime() {
   const name = (id) => (catalog.builds.find((b) => b.id === id) || {}).name || id;
   const total = Object.values(state.playtime).reduce((a, b) => a + b, 0);
-  $('#pt').innerHTML = `<div class="stats"><div class="stat hl"><span class="label">Total</span><b>${fmtTime(total)}</b></div>
-    ${Object.entries(state.playtime).map(([id, s]) => `<div class="stat"><span class="label">${esc(name(id))}</span><b>${fmtTime(s)}</b></div>`).join('')}</div>
-    <table><tr><th>Build</th><th>Version</th><th>Started</th><th>Length</th></tr>
-    ${state.sessions.slice(0, 50).map((s) => `<tr><td>${esc(name(s.id))}</td><td>${esc(s.tag)}</td><td>${new Date(s.start).toLocaleString()}</td><td>${fmtTime(s.secs)}</td></tr>`).join('') || '<tr><td colspan="4" class="dim">No sessions yet</td></tr>'}</table>`;
+  const plays = state.sessions.filter((s) => s.kind !== 'benchmark');
+  const top = Object.entries(state.playtime).sort((a, b) => b[1] - a[1]);
+  $('#pt').innerHTML = `<div class="stats">
+      <div class="stat hl"><span class="label">Total</span><b>${fmtTime(total)}</b></div>
+      <div class="stat"><span class="label">Sessions</span><b>${plays.length}</b></div>
+      <div class="stat"><span class="label">Most played</span><b>${top.length ? esc(name(top[0][0])) : '—'}</b></div>
+      <div class="stat"><span class="label">Longest session</span><b>${plays.length ? fmtTime(Math.max(...plays.map((s) => s.secs))) : '—'}</b></div>
+    </div>
+    ${playChart(state.sessions)}
+    <table><tr><th>Build</th><th>Version</th><th>Started</th><th>Length</th><th>Frame rate</th></tr>
+    ${state.sessions.slice(0, 50).map((s) => `<tr><td>${esc(name(s.id))}${s.kind === 'benchmark' ? ' <span class="badge">Measure</span>' : ''}</td><td>${esc(s.tag)}</td>
+      <td>${new Date(s.start).toLocaleString()}</td><td>${fmtTime(s.secs)}</td>
+      <td>${s.perf ? `${s.perf.medianFps} fps <span class="dim small">(low ${s.perf.lowFps})</span>` : '<span class="dim">—</span>'}</td></tr>`).join('')
+      || '<tr><td colspan="5" class="dim">No sessions yet. Press Play on an installed build to start tracking.</td></tr>'}</table>`;
 }
 
 $('#submitForm').onsubmit = async (e) => {

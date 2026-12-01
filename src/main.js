@@ -6,6 +6,14 @@ const { autoUpdater } = require('electron-updater');
 const { loadCatalog, scoreBuild, latestAsset } = require('./catalog');
 const B = require('./builds');
 const S = require('./settings');
+const P = require('./perf');
+const T = require('./telemetry');
+const stopRequested = new Set();
+
+function killTree(ch) {
+  if (process.platform === 'win32') require('child_process').spawn('taskkill', ['/pid', String(ch.pid), '/T', '/F'], { windowsHide: true });
+  else ch.kill('SIGTERM');
+}
 
 const USER = app.getPath('userData');
 const BUILDS_DIR = path.join(USER, 'builds');
@@ -57,6 +65,22 @@ async function scanHardware() {
 ipcMain.handle('hw:scan', scanHardware);
 ipcMain.handle('state:get', () => readState());
 ipcMain.handle('logs:dir', () => LOGS_DIR);
+// Anonymous performance sharing (opt-in). `asked` drives the first-run prompt.
+ipcMain.handle('telemetry:get', async () => {
+  const s = readState(); const t = s.telemetry || { asked: false, enabled: false };
+  const hw = await scanHardware();
+  const sample = T.sessionReport({ installId: t.installId || '(random id created when you opt in)', appVersion: app.getVersion(),
+    build: { id: 'example-build', repo: 'owner/repo' }, tag: 'v1.0', secs: 1800, kind: 'play',
+    perf: { medianFps: 30, lowFps: 24, maxFps: 33, medianMs: 33.3, samples: 1500 }, settings: S.effective(s.settings), exitCode: 0, hw });
+  return { ...t, queued: T.readQueue(USER).length, configured: !!T.endpoint(), sample };
+});
+ipcMain.handle('telemetry:set', (_e, enabled) => {
+  const s = readState();
+  s.telemetry = { ...(s.telemetry || {}), asked: true, enabled: !!enabled };
+  if (enabled && !s.telemetry.installId) s.telemetry.installId = T.newInstallId();
+  if (!enabled) { T.clearQueue(USER); delete s.telemetry.installId; } // opting out forgets the id and anything unsent
+  writeState(s); return s.telemetry;
+});
 ipcMain.handle('settings:get', () => { const s = readState(); return { defaults: S.DEFAULTS, global: S.effective(s.settings), builds: s.buildSettings || {} }; });
 ipcMain.handle('settings:set', (_e, patch) => {
   const s = readState(); s.settings = { ...S.effective(s.settings) };
@@ -125,7 +149,8 @@ ipcMain.handle('build:checkUpdates', async (_e, builds) => {
   return updates;
 });
 
-ipcMain.handle('build:launch', async (_e, build) => {
+ipcMain.handle('build:launch', async (_e, build, opts = {}) => {
+  const bench = Math.max(0, Math.min(600, Number(opts.benchmarkSecs) || 0));
   if (children.has(build.id)) throw new Error('Already running');
   const s = readState();
   const inst = s.installed[build.id];
@@ -149,21 +174,38 @@ ipcMain.handle('build:launch', async (_e, build) => {
   const started = Date.now();
   const child = B.runLogged(L.cmd, L.args, { cwd: L.cwd, env: L.env, opts: L.opts, logFile });
   children.set(build.id, child);
-  send('running', { id: build.id, running: true });
-  if (S.effective(s.settings).minimizeOnPlay && win) win.minimize();
+  const eff = S.effective(s.settings, (s.buildSettings || {})[build.id]);
+  send('running', { id: build.id, running: true, bench });
+  if (eff.minimizeOnPlay && win) win.minimize();
+  const benchTimer = bench ? setTimeout(() => { if (children.get(build.id) === child) { stopRequested.add(build.id); killTree(child); } }, bench * 1000) : null;
   const finish = (code, err) => {
     if (!children.has(build.id)) return;
     children.delete(build.id);
+    clearTimeout(benchTimer);
+    const stopped = stopRequested.delete(build.id);
     const secs = Math.round((Date.now() - started) / 1000);
+    let perf = null;
+    try { perf = P.summarize(fs.readFileSync(logFile, 'utf8')); } catch {}
     const st = readState();
-    st.playtime[build.id] = (st.playtime[build.id] || 0) + secs;
-    st.sessions.unshift({ id: build.id, tag: inst.tag, start: started, secs, code, log: logFile });
+    if (!bench) st.playtime[build.id] = (st.playtime[build.id] || 0) + secs;
+    st.sessions.unshift({ id: build.id, tag: inst.tag, start: started, secs, code, log: logFile, perf, kind: bench ? 'benchmark' : 'play',
+      settings: { console: eff.console, renderer: eff.renderer, resolution: eff.resolution, rayTracing: eff.rayTracing } });
     st.sessions = st.sessions.slice(0, 200);
+    if (st.telemetry && st.telemetry.enabled && perf) {
+      scanHardware().then((hw) => {
+        try {
+          T.enqueue(USER, T.sessionReport({ installId: st.telemetry.installId, appVersion: app.getVersion(), build, tag: inst.tag, secs,
+            kind: bench ? 'benchmark' : 'play', perf, settings: eff, exitCode: code, hw }));
+          T.flush(USER).catch(() => {});
+        } catch {}
+      });
+    }
+    if (perf) { st.perf = st.perf || {}; st.perf[build.id] = { ...perf, at: Date.now(), tag: inst.tag, console: eff.console, renderer: eff.renderer, secs }; }
     writeState(st);
     // Launcher-style builds may hand off to another process and exit 0 quickly; only flag real failures.
-    const crashed = !!err || (code !== 0 && code !== null && secs < 30);
+    const crashed = !stopped && (!!err || (code !== 0 && code !== null && secs < 30));
     if (win && win.isMinimized()) win.restore();
-    send('running', { id: build.id, running: false, secs, code, log: logFile,
+    send('running', { id: build.id, running: false, secs, code, log: logFile, perf, bench,
       error: crashed ? (err ? err.message : `Exited after ${secs}s with code ${code}`) : undefined,
       tail: crashed ? B.tailFile(logFile) : undefined });
   };
@@ -174,8 +216,7 @@ ipcMain.handle('build:launch', async (_e, build) => {
 
 ipcMain.handle('build:stop', (_e, id) => {
   const ch = children.get(id); if (!ch) return false;
-  if (process.platform === 'win32') require('child_process').spawn('taskkill', ['/pid', String(ch.pid), '/T', '/F'], { windowsHide: true });
-  else ch.kill('SIGTERM');
+  stopRequested.add(id); killTree(ch);
   return true;
 });
 
@@ -221,5 +262,9 @@ ipcMain.handle('update:apply', async () => {
 });
 autoUpdater.autoDownload = false;
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  createWindow();
+  const t = readState().telemetry;
+  if (t && t.enabled) T.flush(USER).catch(() => {}); // retry anything queued while offline
+});
 app.on('window-all-closed', () => app.quit());
