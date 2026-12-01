@@ -59,9 +59,8 @@ async function latestAsset(build, token) {
   const rel = await getJSON(`https://api.github.com/repos/${build.repo}/releases/latest`, token);
   const re = new RegExp(build.assetPattern || '\\.zip$', 'i');
   const asset = (rel.assets || []).find((a) => re.test(a.name));
-  if (asset) return { tag: rel.tag_name, name: asset.name, url: asset.browser_download_url };
-  if (rel.zipball_url) return { tag: rel.tag_name, name: `${build.id}-${rel.tag_name}.zip`, url: rel.zipball_url };
-  throw new Error(`No downloadable asset in ${build.repo} ${rel.tag_name}`);
+  if (asset) return { tag: rel.tag_name, name: asset.name, url: asset.browser_download_url, id: asset.id };
+  throw new Error(`${build.repo} ${rel.tag_name} has no binary matching ${build.assetPattern} yet`);
 }
 
 module.exports = { getJSON, loadCatalog, scoreBuild, latestAsset };

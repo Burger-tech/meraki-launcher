@@ -80,6 +80,16 @@ function findLaunchTarget(dir, pattern) {
   return null;
 }
 
+// Title executable named in MicrosoftGame.Config (<Executable Name="...">).
+function titleExe(dir) {
+  try {
+    const xml = fs.readFileSync(path.join(dir, 'MicrosoftGame.Config'), 'utf8');
+    const m = /<Executable\b[^>]*\bName="([^"]+)"/i.exec(xml);
+    const exe = m && path.resolve(dir, m[1]);
+    return exe && exe.startsWith(path.resolve(dir)) && fs.existsSync(exe) ? exe : null;
+  } catch { return null; }
+}
+
 // ---------- IPC ----------
 ipcMain.handle('hw:scan', scanHardware);
 ipcMain.handle('state:get', () => readState());
@@ -94,7 +104,7 @@ ipcMain.handle('game:pick', async () => {
   if (r.canceled) return null;
   const dir = r.filePaths[0];
   const has = (f) => fs.existsSync(path.join(dir, f));
-  const check = { config: has('MicrosoftGame.Config'), common: has('common.rpf'), levels: has('levels.rpf'), audio: has('audio.rpf') };
+  const check = { config: has('MicrosoftGame.Config'), title: !!titleExe(dir), common: has('common.rpf'), levels: has('levels.rpf'), audio: has('audio.rpf') };
   const s = readState(); s.gameDir = dir; s.gameCheck = check; writeState(s);
   return { dir, check };
 });
@@ -125,9 +135,16 @@ ipcMain.handle('build:launch', async (_e, build) => {
   const pattern = (build.launch || {})[process.platform];
   const target = pattern && findLaunchTarget(inst.dir, pattern);
   if (!target) throw new Error(`No launch target matching ${pattern} for ${process.platform}`);
+  const vars = { gameDir: s.gameDir, titleExe: titleExe(s.gameDir) || '' };
+  const sub = (v) => String(v).replace(/\$\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+  if ((build.launch.args || []).some((a) => a.includes('${titleExe}')) && !vars.titleExe) {
+    throw new Error('No title executable found via MicrosoftGame.Config in your game folder');
+  }
+  const extra = (build.launch.args || []).map(sub);
   const cmd = build.launch.interpreter || target;
-  const args = build.launch.interpreter ? [target] : [];
+  const args = build.launch.interpreter ? [target, ...extra] : extra;
   const env = { ...process.env, MERAKI_GAME_DIR: s.gameDir, MERAKI_FPS_OVERLAY: '1' };
+  for (const [k, v] of Object.entries(build.env || {})) env[k] = sub(v);
   const started = Date.now();
   const child = spawn(cmd, args, { cwd: path.dirname(target), env, detached: false });
   win.webContents.send('running', { id: build.id, running: true });

@@ -37,6 +37,7 @@ function renderBuilds() {
       <div class="dim small">${esc(b.repo)} · ${b.platforms.map(esc).join(', ')}</div>
       <p class="dim" style="margin:0">${esc(b.description)}</p>
       <div class="row"><span class="badge ${fitClass(b.fit.score)}">${esc(b.fit.verdict)}</span><span class="dim small">${b.fit.score}/100 fit</span></div>
+      ${b.notes ? `<div class="dim small">${esc(b.notes)}</div>` : ''}
       <div class="meter"><i style="width:${b.fit.score}%"></i></div>
       ${b.fit.reasons.length ? `<ul class="reasons">${b.fit.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
       <div class="dim small">${inst ? `Installed ${esc(inst.tag)} · ` : ''}Played ${fmtTime(state.playtime[b.id] || 0)}</div>
@@ -53,7 +54,7 @@ $('#builds').onclick = async (e) => {
   const btn = e.target.closest('[data-a]'); if (!btn) return;
   const b = catalog.builds.find((x) => x.id === btn.parentElement.dataset.id);
   try {
-    if (btn.dataset.a === 'repo') return M.openExternal(`https://github.com/${b.repo}`);
+    if (btn.dataset.a === 'repo') return M.openExternal(`https://github.com/${b.sourceRepo || b.repo}`);
     if (btn.dataset.a === 'install') { btn.disabled = true; btn.textContent = 'Downloading…'; await M.install(b); toast(`${b.name} installed`); }
     if (btn.dataset.a === 'uninstall') await M.uninstall(b.id);
     if (btn.dataset.a === 'launch') { await M.launch(b); running[b.id] = true; }

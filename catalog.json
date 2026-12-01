@@ -7,22 +7,51 @@
       "name": "Meraki",
       "repo": "Burger-tech/Meraki",
       "description": "Windows launcher and diagnostics harness with the pinned VIctory runtime.",
-      "platforms": ["win32"],
-      "assetPattern": "\\.zip$",
-      "launch": { "win32": "Meraki.pyw", "interpreter": "python" },
-      "requirements": { "minRamGB": 16, "minVramGB": 8, "d3d12": true, "meshShaders": true },
-      "tested": null
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "^Meraki-win64-.*\\.zip$",
+      "launch": {
+        "win32": "Meraki.pyw",
+        "interpreter": "pythonw"
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "minVramGB": 8,
+        "d3d12": true,
+        "meshShaders": true
+      },
+      "tested": null,
+      "notes": "Needs Python 3 with Tk installed."
     },
     {
       "id": "victory",
       "name": "VIctory runtime",
-      "repo": "Marvisak/VIctory",
-      "description": "Upstream runtime that Meraki pins as its baseline.",
-      "platforms": ["win32"],
-      "assetPattern": "\\.zip$",
-      "launch": { "win32": "*.exe" },
-      "requirements": { "minRamGB": 16, "minVramGB": 8, "d3d12": true, "meshShaders": true },
-      "tested": null
+      "repo": "Burger-tech/Meraki",
+      "description": "Standalone VIctory diagnostics runtime (prebuilt from the pinned upstream commit), launched directly on your title.",
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "^VIctory-win64-.*\\.zip$",
+      "launch": {
+        "win32": "victory.exe",
+        "args": [
+          "run",
+          "${titleExe}",
+          "--execute"
+        ]
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "minVramGB": 8,
+        "d3d12": true,
+        "meshShaders": true
+      },
+      "tested": null,
+      "sourceRepo": "Marvisak/VIctory",
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      }
     }
   ]
 }
