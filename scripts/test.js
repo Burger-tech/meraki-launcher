@@ -1,0 +1,128 @@
+// Offline unit tests (no network, no Electron). Run: npm test
+const assert = require('assert');
+const fs = require('fs'); const os = require('os'); const path = require('path');
+const P = require('../src/perf');
+const S = require('../src/settings');
+const D = require('../src/diagnose');
+const T = require('../src/telemetry');
+const B = require('../src/builds');
+const { scoreBuild } = require('../src/catalog');
+const catalog = require('../catalog.json');
+
+let n = 0, failed = 0;
+function test(name, fn) {
+  try { fn(); n++; } catch (e) { failed++; console.error(`FAIL ${name}\n  ${e.message}`); }
+}
+const byId = (id) => catalog.builds.find((b) => b.id === id);
+
+// ---- perf ----
+test('perf: VIctory log format, warm-up dropped', () => {
+  const lines = [...Array(10)].map(() => '2.0 fps, 500.0 ms/frame').concat([...Array(40)].map((_, i) => `${28 + (i % 5)}.0 fps, 33.3 ms/frame`));
+  const s = P.summarize(lines.join('\n'));
+  assert.strictEqual(s.medianFps, 30); assert.ok(s.lowFps >= 28); assert.strictEqual(s.samples, 40);
+});
+test('perf: other fork formats', () => {
+  assert.deepStrictEqual(P.samples('FPS: 60\nfps=58\n59 FPS (16.9 ms)\nnothing'), [60, 58, 59]);
+});
+test('perf: too few samples -> null', () => assert.strictEqual(P.summarize('30 fps, 33 ms/frame'), null));
+
+// ---- settings ----
+test('settings: console flag only for the standard VIctory command', () => {
+  const s = { ...S.DEFAULTS, console: 'series-s' };
+  assert.deepStrictEqual(S.apply(byId('victory'), ['run', 'T.exe', '--execute'], {}, s), ['run', '--console', 'series-s', 'T.exe', '--execute']);
+  assert.deepStrictEqual(S.apply(byId('victory-amd'), [], {}, s), []);
+});
+test('settings: env mapping', () => {
+  const env = {};
+  S.apply(byId('victory'), ['run', 'x', '--execute'], env, { ...S.DEFAULTS, renderer: 'warp', resolution: '2560x1440', rayTracing: false, fpsOverlay: false, extraEnv: 'A=1\nnot valid\nB = two' });
+  assert.strictEqual(env.VICTORY_D3D12_WARP, '1'); assert.strictEqual(env.VICTORY_OUTPUT, '2560x1440');
+  assert.strictEqual(env.VICTORY_BVH_BUILDER, '0'); assert.strictEqual(env.MERAKI_FPS_OVERLAY, '0');
+  assert.strictEqual(env.A, '1'); assert.strictEqual(env.B, 'two'); assert.ok(!('not' in env));
+});
+test('settings: quoted extra args', () => assert.deepStrictEqual(S.splitArgs('--a "b c" d'), ['--a', 'b c', 'd']));
+test('settings: per-build override only when enabled', () => {
+  assert.strictEqual(S.effective({ console: 'series-s' }, { enabled: false, console: 'series-x' }).console, 'series-s');
+  assert.strictEqual(S.effective({ console: 'series-s' }, { enabled: true, console: 'series-x' }).console, 'series-x');
+  assert.strictEqual(S.effective({}, { enabled: true, minimizeOnPlay: false }).minimizeOnPlay, true); // launcher keys stay global
+});
+
+// ---- diagnose ----
+test('diagnose: known failures', () => {
+  assert.match(D.hints('os error 1455')[0], /1455/);
+  assert.match(D.hints('HRESULT 0x887A0005')[0], /device removed/);
+  assert.match(D.hints('ERROR sl.interposer.dll not found')[0], /DLSS/);
+  assert.deepStrictEqual(D.hints('DLSS enabled\n30 fps'), []);
+});
+test('diagnose: preflight thresholds', () => {
+  const w = D.preflight({ mem: { available: 4 * 2 ** 30, total: 16 * 2 ** 30, swaptotal: 4 * 2 ** 30 }, freeDiskBytes: 2 * 2 ** 30, gameCheck: { audio: false } });
+  assert.strictEqual(w.length, 4);
+  assert.deepStrictEqual(D.preflight({ mem: { available: 20 * 2 ** 30, total: 64 * 2 ** 30, swaptotal: 32 * 2 ** 30 }, freeDiskBytes: 500 * 2 ** 30 }), []);
+});
+
+// ---- telemetry ----
+test('telemetry: no personal data in reports', () => {
+  const r = T.sessionReport({ installId: 'id', appVersion: '1', build: { id: 'x', repo: 'o/r', dir: 'C:/Users/someone/b' }, tag: 't', secs: 1, kind: 'play',
+    perf: null, settings: { ...S.DEFAULTS, cacheDir: 'C:/Users/someone/c', extraEnv: 'TOKEN=secret' }, exitCode: 0,
+    hw: { platform: 'win32', os: 'W', cpu: 'c', gpu: 'g', hostname: 'MY-PC', user: 'someone' } });
+  assert.ok(!/someone|MY-PC|secret|C:\//.test(JSON.stringify(r)));
+});
+test('telemetry: queue, cap and clear', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'tm-'));
+  for (let i = 0; i < 510; i++) T.enqueue(d, { i });
+  assert.strictEqual(T.readQueue(d).length, 500);
+  T.clearQueue(d); assert.strictEqual(T.readQueue(d).length, 0);
+  fs.rmSync(d, { recursive: true });
+});
+
+// ---- builds ----
+test('builds: launch target search prefers shallow files', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'lt-'));
+  fs.mkdirSync(path.join(d, 'deep', 'er'), { recursive: true });
+  fs.writeFileSync(path.join(d, 'deep', 'er', 'victory.exe'), ''); fs.writeFileSync(path.join(d, 'victory.exe'), '');
+  assert.strictEqual(B.findLaunchTarget(d, 'victory.exe'), path.join(d, 'victory.exe'));
+  assert.strictEqual(B.findLaunchTarget(d, '*.exe'), path.join(d, 'victory.exe'));
+  fs.rmSync(d, { recursive: true });
+});
+test('builds: title exe must stay inside the game folder', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-'));
+  fs.writeFileSync(path.join(d, 'MicrosoftGame.Config'), '<Game><ExecutableList><Executable Name="..\\evil.exe"/></ExecutableList></Game>');
+  assert.strictEqual(B.titleExe(d), null);
+  fs.writeFileSync(path.join(d, 'MicrosoftGame.Config'), '<Game><ExecutableList><Executable Name="game.exe"/></ExecutableList></Game>');
+  fs.writeFileSync(path.join(d, 'game.exe'), '');
+  assert.strictEqual(B.titleExe(d), path.join(d, 'game.exe'));
+  fs.rmSync(d, { recursive: true });
+});
+test('builds: .cmd goes through cmd.exe, .sh through bash', () => {
+  assert.strictEqual(B.scriptCommand('a/Play.cmd', [], null)[0], 'cmd.exe');
+  assert.strictEqual(B.scriptCommand('a/run.sh', ['play'], null)[0], 'bash');
+  assert.deepStrictEqual(B.scriptCommand('a/x.pyw', [], 'pythonw').slice(0, 2), ['pythonw', ['a/x.pyw']]);
+});
+
+// ---- scoring ----
+const PCS = {
+  amd16: { ramGB: 32, vramGB: 16, likelyMeshShaders: true, gpuVendor: 'amd', cpuCores: 8 },
+  rtx3050: { ramGB: 16, vramGB: 4, likelyMeshShaders: true, gpuVendor: 'nvidia', cpuCores: 6 },
+  rx580: { ramGB: 16, vramGB: 8, likelyMeshShaders: false, gpuVendor: 'amd', cpuCores: 6 },
+};
+const top = (hw) => catalog.builds.map((b) => [b.id, scoreBuild(b, hw).score]).sort((a, b) => b[1] - a[1])[0][0];
+test('scoring: each PC type gets its purpose-built build', () => {
+  if (process.platform !== 'win32') return; // catalog's Windows builds dominate this check
+  assert.ok(['victory-amd', 'victory-rdna4'].includes(top(PCS.amd16)));
+  assert.strictEqual(top(PCS.rtx3050), 'victory-rtx3050');
+  assert.strictEqual(top(PCS.rx580), 'victory-rx580');
+});
+test('scoring: Best fit is the exception, not the rule', () => {
+  if (process.platform !== 'win32') return;
+  const best = catalog.builds.filter((b) => scoreBuild(b, PCS.amd16).verdict === 'Best fit').length;
+  assert.ok(best <= 4, `${best} builds rated Best fit`);
+});
+
+// ---- catalog ----
+test('catalog: every build has a launch file for each platform it lists', () => {
+  for (const b of catalog.builds) for (const p of b.platforms) assert.ok((b.launch || {})[p], `${b.id} ${p}`);
+});
+
+setTimeout(() => {
+  console.log(`${n} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+}, 50);

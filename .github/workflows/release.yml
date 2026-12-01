@@ -17,6 +17,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run check
+      - run: npm test
       - name: Stamp version
         shell: bash
         run: npm version "0.1.${{ github.run_number }}" --no-git-tag-version --allow-same-version
