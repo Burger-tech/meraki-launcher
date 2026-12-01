@@ -44,6 +44,7 @@ async function scanHardware() {
     ramGB: Math.round(mem.total / 2 ** 30),
     gpu: model || 'Unknown GPU', vramGB: Math.round((gpu.vram || 0) / 1024),
     likelyMeshShaders,
+    gpuVendor: /nvidia|geforce|rtx/i.test(model) ? 'nvidia' : /\bamd\b|radeon|\bati\b/i.test(model) ? 'amd' : /intel|\barc\b/i.test(model) ? 'intel' : 'other',
     freeDiskGB: Math.round(Math.max(0, ...disks.map((d) => d.available || 0)) / 2 ** 30),
   };
   return hwCache;
@@ -90,6 +91,14 @@ function titleExe(dir) {
   } catch { return null; }
 }
 
+// How to start a file: interpreters for scripts, a shell for .cmd/.bat.
+function scriptCommand(target, args, interpreter) {
+  if (interpreter) return [interpreter, [target, ...args], {}];
+  if (/[.]sh$/i.test(target)) return ['bash', [target, ...args], {}];
+  if (/[.](cmd|bat)$/i.test(target)) return ['cmd.exe', ['/d', '/c', 'call', target, ...args], { windowsVerbatimArguments: false }];
+  return [target, args, {}];
+}
+
 // ---------- IPC ----------
 ipcMain.handle('hw:scan', scanHardware);
 ipcMain.handle('state:get', () => readState());
@@ -113,11 +122,25 @@ ipcMain.handle('build:install', async (_e, build) => {
   const asset = await latestAsset(build);
   const dir = path.join(BUILDS_DIR, build.id, asset.tag);
   fs.mkdirSync(dir, { recursive: true });
-  const zip = path.join(dir, '..', asset.name);
-  await download(asset.url, zip, (p) => win.webContents.send('progress', { id: build.id, p }));
-  await extract(zip, { dir });
-  fs.rmSync(zip, { force: true });
-  const s = readState(); s.installed[build.id] = { tag: asset.tag, dir, at: Date.now() }; writeState(s);
+  const file = path.join(dir, '..', asset.name);
+  await download(asset.url, file, (p) => win.webContents.send('progress', { id: build.id, p }));
+  if (/[.]zip$/i.test(asset.name)) {
+    await extract(file, { dir });
+    fs.rmSync(file, { force: true });
+    // Source zips wrap everything in one <repo>-<sha>/ folder; flatten it.
+    const top = fs.readdirSync(dir);
+    if (top.length === 1 && fs.statSync(path.join(dir, top[0])).isDirectory()) {
+      const inner = path.join(dir, top[0]);
+      for (const f of fs.readdirSync(inner)) fs.renameSync(path.join(inner, f), path.join(dir, f));
+      fs.rmdirSync(inner);
+    }
+  } else {
+    fs.renameSync(file, path.join(dir, asset.name)); // raw binary asset, e.g. victory.exe
+  }
+  if (process.platform !== 'win32') {
+    for (const f of fs.readdirSync(dir)) if (/[.](sh|AppImage)$|^[^.]+$/.test(f)) try { fs.chmodSync(path.join(dir, f), 0o755); } catch {}
+  }
+  const s = readState(); s.installed[build.id] = { tag: asset.tag, dir, at: Date.now(), setupDone: !build.setup }; writeState(s);
   return s.installed[build.id];
 });
 
@@ -141,12 +164,23 @@ ipcMain.handle('build:launch', async (_e, build) => {
     throw new Error('No title executable found via MicrosoftGame.Config in your game folder');
   }
   const extra = (build.launch.args || []).map(sub);
-  const cmd = build.launch.interpreter || target;
-  const args = build.launch.interpreter ? [target, ...extra] : extra;
   const env = { ...process.env, MERAKI_GAME_DIR: s.gameDir, MERAKI_FPS_OVERLAY: '1' };
   for (const [k, v] of Object.entries(build.env || {})) env[k] = sub(v);
+  if (build.setup && !inst.setupDone) {
+    const setupFile = build.setup[process.platform];
+    const setupTarget = setupFile && findLaunchTarget(inst.dir, setupFile);
+    if (!setupTarget) throw new Error(`Setup script ${setupFile} not found`);
+    win.webContents.send('running', { id: build.id, running: true, phase: 'setup' });
+    const code = await new Promise((res) => {
+      const [c, a, o] = scriptCommand(setupTarget, [], null);
+      spawn(c, a, { cwd: path.dirname(setupTarget), env, stdio: 'ignore', ...o }).on('exit', res).on('error', () => res(-1));
+    });
+    if (code !== 0) { win.webContents.send('running', { id: build.id, running: false }); throw new Error(`Setup exited with code ${code}`); }
+    const st = readState(); st.installed[build.id].setupDone = true; writeState(st);
+  }
+  const [cmd, args, opts] = scriptCommand(target, extra, build.launch.interpreter);
   const started = Date.now();
-  const child = spawn(cmd, args, { cwd: path.dirname(target), env, detached: false });
+  const child = spawn(cmd, args, { cwd: path.dirname(target), env, detached: false, ...opts });
   win.webContents.send('running', { id: build.id, running: true });
   child.on('exit', (code) => {
     const secs = Math.round((Date.now() - started) / 1000);

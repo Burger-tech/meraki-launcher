@@ -52,6 +52,141 @@
       "env": {
         "VICTORY_GAME_DIR": "${gameDir}"
       }
+    },
+    {
+      "id": "victory-amd",
+      "name": "VIctory AMD",
+      "repo": "eikkapine/victory-amd",
+      "description": "AMD Radeon (RDNA2/3/4)-tuned VIctory fork with FidelityFX FSR and frame generation, plus its own settings launcher.",
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "^VIctory-AMD-.*[.]zip$",
+      "launch": {
+        "win32": "VIctory Launcher.cmd"
+      },
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "minVramGB": 8,
+        "d3d12": true,
+        "meshShaders": true,
+        "gpuVendor": "amd"
+      },
+      "tested": null,
+      "notes": "Opens its own launcher; choose your game folder there the first time."
+    },
+    {
+      "id": "foxhound-rtx",
+      "name": "Foxhound (RTX)",
+      "repo": "readmet3xt-lab/foxhound",
+      "description": "NVIDIA RTX-tuned fork: DLSS Super Resolution and Frame Generation, native 1440p on the Series X profile, fewer stalls.",
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "^foxhound-windows-x64[.]zip$",
+      "launch": {
+        "win32": "Foxhound.exe"
+      },
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "requirements": {
+        "minRamGB": 32,
+        "minVramGB": 12,
+        "d3d12": true,
+        "meshShaders": true,
+        "gpuVendor": "nvidia"
+      },
+      "tested": null,
+      "notes": "DLSS needs NVIDIA's Streamline SDK, which you download yourself. Asks for your game folder on first start."
+    },
+    {
+      "id": "victory-nvidia",
+      "name": "VIctory NVIDIA",
+      "repo": "trustno1-coder/VIctory-NVIDIA",
+      "description": "RTX-tuned VIctory: Series X at 1440p with DLSS and 2x-6x frame generation, F1 settings menu and F3 stats panel.",
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "^victory[.]exe$",
+      "launch": {
+        "win32": "victory.exe",
+        "args": [
+          "run",
+          "${titleExe}",
+          "--execute"
+        ]
+      },
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "minVramGB": 12,
+        "d3d12": true,
+        "meshShaders": true,
+        "gpuVendor": "nvidia"
+      },
+      "tested": null,
+      "notes": "First start offers to download NVIDIA's DLSS files."
+    },
+    {
+      "id": "dexnom-raytime",
+      "name": "DexNom RayTime",
+      "repo": "DexNom/VIctory",
+      "source": true,
+      "description": "Source-only VIctory fork that translates graphics and ray tracing to Direct3D 12; tested on AMD Radeon with FSR 4.1.2.",
+      "platforms": [
+        "win32"
+      ],
+      "launch": {
+        "win32": "Setup.cmd"
+      },
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "minVramGB": 12,
+        "d3d12": true,
+        "meshShaders": true,
+        "gpuVendor": "amd"
+      },
+      "tested": null,
+      "notes": "Needs Rust and Visual Studio C++ Build Tools. Setup compiles it and adds DexNom RayTime to the Start menu."
+    },
+    {
+      "id": "victory-xmem",
+      "name": "VIctory xmem",
+      "repo": "lobomfz/VIctory-xmem",
+      "source": true,
+      "description": "VIctory on Linux with a patched RADV that maps the title's memory straight into the GPU. About 44 fps at 1080p reported by the author on an RX 9070 XT.",
+      "platforms": [
+        "linux"
+      ],
+      "setup": {
+        "linux": "setup.sh"
+      },
+      "launch": {
+        "linux": "run.sh",
+        "args": [
+          "play"
+        ]
+      },
+      "env": {
+        "GAME": "${gameDir}"
+      },
+      "requirements": {
+        "minRamGB": 32,
+        "minVramGB": 12,
+        "meshShaders": true,
+        "gpuVendor": "amd"
+      },
+      "tested": null,
+      "notes": "Linux only (xmem). Setup builds Mesa, vkd3d-proton and VIctory; the first play prepares about 6 GiB of shaders."
     }
   ]
 }

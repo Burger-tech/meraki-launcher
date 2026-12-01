@@ -32,7 +32,7 @@ function renderBuilds() {
       ? `<span class="badge tested" title="Tested ${esc(t.date)} on ${esc(t.hardware)}${t.fps ? ' · ' + esc(t.fps) + ' fps measured' : ''}">✓ Tested ${esc(t.tag || '')}</span>`
       : t && t.status === 'fail' ? `<span class="badge fit-lo" title="${esc(t.notes)}">Test failed</span>` : '<span class="badge">Untested</span>';
     return `<article class="card ${b === best ? 'best' : ''}">
-      <div class="row">${b === best ? '<span class="badge fit-hi">★ Recommended</span>' : ''}${testedBadge}${b.pending ? '<span class="badge pending">Pending review</span>' : ''}</div>
+      <div class="row">${b === best ? '<span class="badge fit-hi">★ Recommended</span>' : ''}${testedBadge}${b.pending ? '<span class="badge pending">Pending review</span>' : ''}${b.source ? '<span class="badge">Source build</span>' : ''}${b.platforms.length === 1 ? `<span class="badge">${b.platforms[0] === 'linux' ? 'Linux' : 'Windows'} only</span>` : ''}</div>
       <h3>${esc(b.name)}</h3>
       <div class="dim small">${esc(b.repo)} · ${b.platforms.map(esc).join(', ')}</div>
       <p class="dim" style="margin:0">${esc(b.description)}</p>
@@ -66,9 +66,10 @@ M.onProgress(({ id, p }) => {
   const el = id === '__update' ? $('#updateBtn') : document.querySelector(`[data-id="${CSS.escape(id)}"] [data-a="install"]`);
   if (el && p >= 0) el.textContent = `${Math.round(p * 100)}%`;
 });
-M.onRunning(async ({ id, running: r, secs, error }) => {
+M.onRunning(async ({ id, running: r, secs, error, phase }) => {
   running[id] = r;
-  if (error) toast(error); else if (!r) toast(`Session ended · ${fmtTime(secs)}`);
+  if (phase === 'setup') toast('Running first-time setup (this builds from source and can take a while)…');
+  else if (error) toast(error); else if (!r && secs != null) toast(`Session ended · ${fmtTime(secs)}`);
   state = await M.getState(); renderBuilds();
 });
 

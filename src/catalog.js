@@ -45,9 +45,12 @@ function scoreBuild(build, hw) {
   if (!build.platforms.includes(process.platform)) {
     return { score: 0, verdict: 'Unsupported OS', reasons: [`Needs ${build.platforms.join('/')}`] };
   }
+  if (build.source) reasons.push('Builds from source on first run (needs its toolchain)');
   if (r.minRamGB && hw.ramGB < r.minRamGB) { score -= 40; reasons.push(`RAM ${hw.ramGB} GB < ${r.minRamGB} GB`); }
   if (r.minVramGB && hw.vramGB < r.minVramGB) { score -= 30; reasons.push(`VRAM ${hw.vramGB} GB < ${r.minVramGB} GB`); }
   if (r.meshShaders && !hw.likelyMeshShaders) { score -= 30; reasons.push('GPU may lack mesh shaders / SM 6.6'); }
+  if (r.gpuVendor && hw.gpuVendor !== r.gpuVendor) { score -= 35; reasons.push(`Tuned for ${r.gpuVendor.toUpperCase()} GPUs`); }
+  if (r.gpuVendor && hw.gpuVendor === r.gpuVendor) reasons.push(`Tuned for your ${r.gpuVendor.toUpperCase()} GPU`);
   if (hw.cpuCores < 6) { score -= 10; reasons.push(`${hw.cpuCores} CPU cores`); }
   if (build.tested && build.tested.status === 'pass') score += 5;
   score = Math.max(0, Math.min(100, score));
@@ -57,6 +60,12 @@ function scoreBuild(build, hw) {
 
 // Newest published release that carries a matching binary (repos may publish several products).
 async function latestAsset(build, token) {
+  if (build.source) {
+    const repo = await getJSON(`https://api.github.com/repos/${build.repo}`, token);
+    const head = await getJSON(`https://api.github.com/repos/${build.repo}/commits/${repo.default_branch}`, token);
+    const sha = head.sha.slice(0, 7);
+    return { tag: `src-${sha}`, name: `${build.id}-${sha}.zip`, url: `https://codeload.github.com/${build.repo}/zip/${head.sha}`, source: true };
+  }
   const rels = await getJSON(`https://api.github.com/repos/${build.repo}/releases?per_page=30`, token);
   const re = new RegExp(build.assetPattern || '[.]zip$', 'i');
   for (const rel of rels.filter((r) => !r.draft && !r.prerelease)) {
