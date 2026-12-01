@@ -35,7 +35,8 @@ async function scanHardware() {
   const [cpu, mem, gfx, os, disks] = await Promise.all([si.cpu(), si.mem(), si.graphics(), si.osInfo(), si.fsSize()]);
   const gpus = (gfx.controllers || []).filter((g) => !/basic render|microsoft remote/i.test(g.model || ''));
   const gpu = gpus.sort((a, b) => (b.vram || 0) - (a.vram || 0))[0] || {};
-  const model = `${gpu.vendor || ''} ${gpu.model || ''}`.trim();
+  const vendor = (gpu.vendor || '').replace(/advanced micro devices,? inc\.?/i, 'AMD').replace(/ corporation/i, '');
+  const model = (gpu.model || '').toLowerCase().includes(vendor.toLowerCase()) ? gpu.model : `${vendor} ${gpu.model || ''}`.trim();
   // Mesh shaders: NVIDIA Turing+ (RTX/GTX 16), AMD RDNA2+ (RX 6000+), Intel Arc.
   const likelyMeshShaders = /RTX|GTX 16|RX [6-9]\d{3}|Radeon 7\d\d|Radeon 8\d\d|Arc/i.test(model);
   hwCache = {

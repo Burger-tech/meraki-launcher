@@ -19,16 +19,48 @@
     </div>
   </header>
   <div class="shell">
-    <nav class="side">
-      <button class="nav active" data-view="library"><span class="ico">◆</span>Library</button>
-      <button class="nav" data-view="system"><span class="ico">▲</span>My system</button>
-      <button class="nav" data-view="playtime"><span class="ico">●</span>Playtime</button>
-      <button class="nav" data-view="submit"><span class="ico">✚</span>Submit a build</button>
+    <nav class="side" aria-label="Main">
+      <div id="continue" class="continue hidden"></div>
+
+      <div class="group">
+        <div class="group-label">Play</div>
+        <button class="nav active" data-view="library">
+          <svg viewBox="0 0 24 24"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z"/></svg>
+          <span>Library</span><span id="countAll" class="count"></span>
+        </button>
+        <button class="nav" data-view="library" data-filter="installed">
+          <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>
+          <span>Installed</span><span id="countInstalled" class="count"></span>
+        </button>
+      </div>
+
+      <div class="group">
+        <div class="group-label">You</div>
+        <button class="nav" data-view="playtime">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+          <span>Playtime</span><span id="countTime" class="count"></span>
+        </button>
+        <button class="nav" data-view="system">
+          <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M9 20h6M12 16v4"/></svg>
+          <span>My system</span>
+        </button>
+      </div>
+
+      <div class="group">
+        <div class="group-label">Community</div>
+        <button class="nav" data-view="submit">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Submit a build</span>
+        </button>
+      </div>
+
       <div class="side-foot">
-        <div class="label">Game files</div>
-        <div id="gameDir" class="mono">Not selected</div>
-        <button id="pickGame" class="ghost">Choose folder…</button>
-        <div id="version" class="dim small"></div>
+        <button id="pickGame" class="files" title="Choose your game files folder">
+          <span id="filesDot" class="dot"></span>
+          <span class="files-text"><span class="files-title">Game files</span><span id="gameDir" class="files-path">Not selected</span></span>
+          <span class="files-act">Change</span>
+        </button>
+        <div class="foot-row"><span id="version" class="dim small"></span><button id="checkUpdate" class="link small">Check for updates</button></div>
       </div>
     </nav>
     <main>

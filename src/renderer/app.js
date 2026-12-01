@@ -6,10 +6,20 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const fmtTime = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}h ${m}m` : `${m}m ${s % 60}s`; };
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('hidden'), 4500); }
 
+function showView(view) {
+  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('hidden', v.id !== 'view-' + view));
+  if (view === 'playtime') renderPlaytime();
+}
+// Sidebar highlight follows the view and, for the library, the active filter.
+function syncNav(view) {
+  document.querySelectorAll('.nav').forEach((n) => {
+    const on = n.dataset.view === view && (view !== 'library' || (n.dataset.filter === 'installed') === (filter === 'installed'));
+    n.classList.toggle('active', on);
+  });
+}
 document.querySelectorAll('.nav').forEach((b) => b.onclick = () => {
-  document.querySelectorAll('.nav').forEach((n) => n.classList.toggle('active', n === b));
-  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('hidden', v.id !== 'view-' + b.dataset.view));
-  if (b.dataset.view === 'playtime') renderPlaytime();
+  if (b.dataset.view === 'library') setFilter(b.dataset.filter || 'all');
+  showView(b.dataset.view); syncNav(b.dataset.view);
 });
 document.querySelectorAll('[data-w]').forEach((b) => b.onclick = () => M.winCtl(b.dataset.w));
 
@@ -19,16 +29,48 @@ $('#pickGame').onclick = async () => {
   const missing = Object.entries(r.check).filter(([, v]) => !v).map(([k]) => k);
   toast(missing.length ? `Folder set. Missing: ${missing.join(', ')}` : 'Game files look complete');
 };
-function renderGameDir() { $('#gameDir').textContent = state.gameDir || 'Not selected'; }
+function renderGameDir() {
+  const dir = state.gameDir;
+  $('#gameDir').textContent = dir ? dir.split(/[\\/]/).filter(Boolean).pop() : 'Not selected — choose a folder';
+  $('#pickGame').title = dir || 'Choose your game files folder';
+  const ok = dir && (!state.gameCheck || Object.values(state.gameCheck).every(Boolean));
+  $('#filesDot').classList.toggle('ok', !!ok);
+}
+
+function renderSidebar() {
+  const ids = Object.keys(state.installed);
+  $('#countAll').textContent = catalog.builds.length;
+  $('#countInstalled').textContent = ids.length || '';
+  const total = Object.values(state.playtime).reduce((a, b) => a + b, 0);
+  $('#countTime').textContent = total ? fmtTime(total).split(' ')[0] : '';
+  const last = (state.sessions || []).find((x) => state.installed[x.id]) || (ids.length ? { id: ids[0] } : null);
+  const b = last && catalog.builds.find((x) => x.id === last.id);
+  const c = $('#continue');
+  if (!b) { c.classList.add('hidden'); return; }
+  c.classList.remove('hidden');
+  c.innerHTML = `<div class="label">${last.start ? 'Continue playing' : 'Ready to play'}</div>
+    <div><div class="cname">${esc(b.name)}</div>
+    <div class="cmeta">${last.start ? `Last played ${new Date(last.start).toLocaleDateString()} · ` : ''}${fmtTime(state.playtime[b.id] || 0)} total</div></div>
+    <div class="actions" data-id="${esc(b.id)}"><button class="primary play" data-a="launch" ${running[b.id] ? 'disabled' : ''}>${running[b.id] ? 'Running…' : '▶ Play'}</button></div>`;
+}
+$('#continue').onclick = (e) => onAction(e);
+$('#checkUpdate').onclick = async () => {
+  const u = await M.checkUpdate().catch((e) => ({ error: e.message }));
+  if (u.error) toast('Update check failed');
+  else if (u.dev) toast('Running from source; updates apply to installed builds only');
+  else if (u.available) { const b = $('#updateBtn'); b.textContent = `Update to v${u.latest}`; b.classList.remove('hidden'); toast(`v${u.latest} is available`); }
+  else toast(`You're on the latest version (v${u.current})`);
+};
 
 function fitClass(s) { return s >= 85 ? 'fit-hi' : s >= 60 ? 'fit-mid' : 'fit-lo'; }
 
 let filter = 'all', query = '';
-document.querySelectorAll('.filter').forEach((f) => f.onclick = () => {
-  filter = f.dataset.f;
-  document.querySelectorAll('.filter').forEach((x) => x.classList.toggle('active', x === f));
-  renderBuilds();
-});
+function setFilter(f) {
+  filter = f;
+  document.querySelectorAll('.filter').forEach((x) => x.classList.toggle('active', x.dataset.f === f));
+  if (catalog) renderBuilds();
+}
+document.querySelectorAll('.filter').forEach((f) => f.onclick = () => { setFilter(f.dataset.f); syncNav('library'); });
 $('#search').oninput = (e) => { query = e.target.value.trim().toLowerCase(); renderBuilds(); };
 
 function testedBadge(t) {
@@ -58,6 +100,7 @@ function renderFeatured(best) {
 function renderBuilds() {
   const best = catalog.builds.find((b) => b.fit.verdict !== 'Unsupported OS');
   renderFeatured(best);
+  renderSidebar();
   const list = catalog.builds.filter((b) => {
     if (filter === 'fit' && !['Best fit', 'Should run'].includes(b.fit.verdict)) return false;
     if (filter === 'installed' && !state.installed[b.id]) return false;
