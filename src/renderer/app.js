@@ -99,6 +99,7 @@ function actions(b, compact) {
     ${upd ? `<button class="ghost hot" data-a="install" title="Update to ${esc(upd)}">Update</button>` : ''}
     ${compact ? '' : `<div class="more"><button class="ghost icon" data-a="menu" aria-label="More actions">⋯</button>
       <div class="menu hidden">
+        <button data-a="settings">Game settings…</button>
         <button data-a="folder">Open folder</button>
         <button data-a="log" ${(state.lastLog || {})[b.id] ? '' : 'disabled'}>View last log</button>
         ${upd ? '' : '<button data-a="install">Reinstall</button>'}
@@ -132,7 +133,7 @@ function renderBuilds() {
     return `<article class="card ${b === best ? 'best' : ''} ${off ? 'off' : ''}"><span class="stripe"></span>
       <div class="card-head"><div><h3>${esc(b.name)}</h3><div class="repo">${esc(b.sourceRepo || b.repo)}</div></div>
         <span class="badge ${fitClass(b.fit.score)}">${esc(b.fit.verdict)}</span></div>
-      <div class="row">${b === best ? '<span class="badge fit-hi">★ Recommended</span>' : ''}${testedBadge(b.tested)}${b.pending ? '<span class="badge pending">Pending review</span>' : ''}${b.source ? '<span class="badge">Source build</span>' : ''}<span class="badge">${os}</span></div>
+      <div class="row">${b === best ? '<span class="badge fit-hi">★ Recommended</span>' : ''}${testedBadge(b.tested)}${b.pending ? '<span class="badge pending">Pending review</span>' : ''}${b.source ? '<span class="badge">Source build</span>' : ''}${((state.buildSettings || {})[b.id] || {}).enabled ? '<span class="badge custom">Custom settings</span>' : ''}<span class="badge">${os}</span></div>
       <p class="desc">${esc(b.description)}</p>
       ${b.fit.reasons.length ? `<ul class="reasons">${b.fit.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
       ${b.notes ? `<div class="note">${esc(b.notes)}</div>` : ''}
@@ -155,6 +156,7 @@ async function onAction(e) {
   closeMenus();
   try {
     if (a === 'repo') return M.openExternal(`https://github.com/${b.sourceRepo || b.repo}`);
+    if (a === 'settings') return openBuildSettings(b);
     if (a === 'folder') return M.openPath(state.installed[id].dir);
     if (a === 'log') return M.openPath(state.lastLog[id]);
     if (a === 'stop') { await M.stop(id); return; }
@@ -231,7 +233,8 @@ $('#updateBtn').onclick = async () => { $('#updateBtn').textContent = 'Downloadi
   state = await M.getState(); renderGameDir();
   M.scanHardware().then(renderSystem);
   catalog = await M.getCatalog(); renderBuilds();
-  M.checkBuildUpdates(catalog.builds).then(async (u) => {
+  const prefs = await M.getSettings();
+  if (prefs.global.checkUpdates) M.checkBuildUpdates(catalog.builds).then(async (u) => {
     state = await M.getState(); renderBuilds();
     const n = Object.keys(u).length; if (n) toast(`${n} installed build${n > 1 ? 's have' : ' has'} an update`);
   }).catch(() => {});

@@ -5,6 +5,7 @@ const si = require('systeminformation');
 const { autoUpdater } = require('electron-updater');
 const { loadCatalog, scoreBuild, latestAsset } = require('./catalog');
 const B = require('./builds');
+const S = require('./settings');
 
 const USER = app.getPath('userData');
 const BUILDS_DIR = path.join(USER, 'builds');
@@ -56,6 +57,30 @@ async function scanHardware() {
 ipcMain.handle('hw:scan', scanHardware);
 ipcMain.handle('state:get', () => readState());
 ipcMain.handle('logs:dir', () => LOGS_DIR);
+ipcMain.handle('settings:get', () => { const s = readState(); return { defaults: S.DEFAULTS, global: S.effective(s.settings), builds: s.buildSettings || {} }; });
+ipcMain.handle('settings:set', (_e, patch) => {
+  const s = readState(); s.settings = { ...S.effective(s.settings) };
+  for (const k of Object.keys(S.DEFAULTS)) if (patch[k] !== undefined) s.settings[k] = patch[k];
+  writeState(s); return s.settings;
+});
+ipcMain.handle('settings:reset', () => { const s = readState(); s.settings = { ...S.DEFAULTS }; writeState(s); return s.settings; });
+ipcMain.handle('settings:build', (_e, id, override) => {
+  const s = readState(); s.buildSettings = s.buildSettings || {};
+  if (override) s.buildSettings[id] = override; else delete s.buildSettings[id];
+  writeState(s); return s.buildSettings[id] || null;
+});
+// Preview of the exact command a build will run with the current settings.
+ipcMain.handle('settings:preview', (_e, build) => {
+  const s = readState();
+  const eff = S.effective(s.settings, (s.buildSettings || {})[build.id]);
+  const args = S.apply(build, (build.launch.args || []).map((a) => a.replace('${titleExe}', '<game exe>')), {}, eff);
+  const env = {}; S.apply(build, [], env, eff);
+  return { cli: S.usesVictoryCli(build), command: [(build.launch || {})[process.platform], ...args].join(' '), env };
+});
+ipcMain.handle('dialog:folder', async (_e, title) => {
+  const r = await dialog.showOpenDialog(win, { title, properties: ['openDirectory', 'createDirectory'] });
+  return r.canceled ? null : r.filePaths[0];
+});
 ipcMain.handle('catalog:get', async () => {
   const [cat, hw] = await Promise.all([loadCatalog(path.join(__dirname, '..', 'catalog.json'), USER), scanHardware()]);
   cat.builds = cat.builds.map((b) => ({ ...b, fit: scoreBuild(b, hw) })).sort((a, b) => b.fit.score - a.fit.score);
@@ -104,7 +129,7 @@ ipcMain.handle('build:launch', async (_e, build) => {
   if (children.has(build.id)) throw new Error('Already running');
   const s = readState();
   const inst = s.installed[build.id];
-  const L = B.prepareLaunch(build, inst, s.gameDir);
+  const L = B.prepareLaunch(build, inst, s.gameDir, S.effective(s.settings, (s.buildSettings || {})[build.id]));
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const logFile = path.join(LOGS_DIR, `${build.id}-${stamp}.log`);
   const st0 = readState(); st0.lastLog = { ...(st0.lastLog || {}), [build.id]: logFile }; writeState(st0);
@@ -125,6 +150,7 @@ ipcMain.handle('build:launch', async (_e, build) => {
   const child = B.runLogged(L.cmd, L.args, { cwd: L.cwd, env: L.env, opts: L.opts, logFile });
   children.set(build.id, child);
   send('running', { id: build.id, running: true });
+  if (S.effective(s.settings).minimizeOnPlay && win) win.minimize();
   const finish = (code, err) => {
     if (!children.has(build.id)) return;
     children.delete(build.id);
@@ -136,6 +162,7 @@ ipcMain.handle('build:launch', async (_e, build) => {
     writeState(st);
     // Launcher-style builds may hand off to another process and exit 0 quickly; only flag real failures.
     const crashed = !!err || (code !== 0 && code !== null && secs < 30);
+    if (win && win.isMinimized()) win.restore();
     send('running', { id: build.id, running: false, secs, code, log: logFile,
       error: crashed ? (err ? err.message : `Exited after ${secs}s with code ${code}`) : undefined,
       tail: crashed ? B.tailFile(logFile) : undefined });

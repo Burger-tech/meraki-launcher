@@ -44,6 +44,10 @@
           <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M9 20h6M12 16v4"/></svg>
           <span>My system</span>
         </button>
+        <button class="nav" data-view="settings">
+          <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+          <span>Game settings</span>
+        </button>
       </div>
 
       <div class="group">
@@ -87,6 +91,12 @@
       </section>
       <section id="view-system" class="view hidden"><div class="eyebrow">Hardware scan</div><h1>My system</h1><div id="sys" class="stats"></div></section>
       <section id="view-playtime" class="view hidden"><div class="eyebrow">Your sessions</div><h1>Playtime</h1><div id="pt"></div></section>
+      <section id="view-settings" class="view hidden">
+        <div class="eyebrow">Applies to every build</div>
+        <div class="title-row"><h1>Game settings</h1><button id="resetSettings" class="ghost">Reset to defaults</button></div>
+        <p class="dim">Change one build only from its <b>⋯ → Game settings</b> menu. Changes save automatically and apply the next time you press Play.</p>
+        <form id="settingsForm" class="settings" autocomplete="off"></form>
+      </section>
       <section id="view-submit" class="view hidden">
         <div class="eyebrow">Community</div>
         <h1>Submit a build</h1>
@@ -108,6 +118,16 @@
     </main>
   </div>
   <div id="toast" class="toast hidden"></div>
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="sheet">
+      <div class="sheet-head"><div><div class="eyebrow">Game settings</div><h2 id="modalTitle"></h2></div><button class="ghost icon" id="modalClose" aria-label="Close">✕</button></div>
+      <label class="switch-row"><span><b>Use custom settings for this build</b><small>Off: this build follows your global game settings.</small></span><input type="checkbox" id="ovEnabled" class="switch" /></label>
+      <form id="buildForm" class="settings compact" autocomplete="off"></form>
+      <div class="preview"><div class="label">This build will run</div><code id="preview"></code></div>
+      <div class="sheet-foot"><button class="ghost" id="modalCancel">Cancel</button><button class="primary" id="modalSave">Save</button></div>
+    </div>
+  </div>
   <script src="app.js"></script>
+  <script src="settings-ui.js"></script>
 </body>
 </html>

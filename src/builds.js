@@ -111,7 +111,7 @@ function dirSize(d) {
 }
 
 // Resolve command, args and env for a build. Throws a user-facing message when something is missing.
-function prepareLaunch(build, inst, gameDir) {
+function prepareLaunch(build, inst, gameDir, settings = require('./settings').DEFAULTS) {
   if (!inst) throw new Error('Build is not installed');
   if (!gameDir) throw new Error('Choose your game files folder first');
   const pattern = (build.launch || {})[process.platform];
@@ -124,7 +124,8 @@ function prepareLaunch(build, inst, gameDir) {
   }
   const env = { ...process.env, MERAKI_GAME_DIR: gameDir, MERAKI_FPS_OVERLAY: '1' };
   for (const [k, v] of Object.entries(build.env || {})) env[k] = sub(v);
-  const [cmd, args, opts] = scriptCommand(target, (build.launch.args || []).map(sub), build.launch.interpreter);
+  const baseArgs = require('./settings').apply(build, (build.launch.args || []).map(sub), env, settings);
+  const [cmd, args, opts] = scriptCommand(target, baseArgs, build.launch.interpreter);
   const setupFile = build.setup && build.setup[process.platform];
   const setup = setupFile && !inst.setupDone ? findLaunchTarget(inst.dir, setupFile) : null;
   if (setupFile && !inst.setupDone && !setup) throw new Error(`Setup script ${setupFile} not found`);
