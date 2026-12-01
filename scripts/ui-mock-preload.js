@@ -29,7 +29,7 @@ contextBridge.exposeInMainWorld('meraki', {
   checkBuildUpdates: () => ok(state.updates), platform: 'win32',
   getSettings: () => ok({ defaults: S.DEFAULTS, global: S.DEFAULTS, builds: state.buildSettings }),
   setSettings: ok, resetSettings: ok, setBuildSettings: ok, pickFolder: ok,
-  previewLaunch: (b) => { const env = {}; const args = S.apply(b, (b.launch.args || []).map((a) => a.replace('${titleExe}', '<game exe>')), env, S.effective(S.DEFAULTS, state.buildSettings[b.id])); return ok({ cli: S.usesVictoryCli(b), command: [b.launch.win32, ...args].join(' '), env }); },
+  previewLaunch: (b) => { const env = {}; const args = S.apply(b, (b.launch.args || []).map((a) => a.replace('${titleExe}', '<game exe>')), env, S.effective(S.DEFAULTS, state.buildSettings[b.id])); return ok({ cli: S.usesVictoryCli(b), adapter: require('../src/adapters').describe(b.id), command: b.id === 'victory-amd' ? 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File <build>\VIctory.ps1 -NoGui' : [b.launch.win32, ...args].join(' '), env, notes: b.id === 'victory-amd' ? ['game folder, console, resolution, overlay → victory.ini', 'started directly (-NoGui)'] : [] }); },
   getTelemetry: () => ok({ asked: process.env.MOCK_ASKED === '1', enabled: false, queued: 0, configured: false, sample: { v: 1, build: { id: 'example-build' }, perf: { medianFps: 30 } } }),
   setTelemetry: ok,
   downloads: () => ok({ active: [{ id: 'victory-unified', name: 'VIctory Unified', kind: 'install', status: 'downloading', p: 0.57, got: 14e6, total: 24.5e6, rate: 6.2e6, tag: '5.0.2' }, { id: 'victory-rx580', name: 'VIctory RX 580 (Old Wolf)', kind: 'install', status: 'paused', p: 0.31, got: 38e6, total: 124e6, tag: 'v0.2.4' }],

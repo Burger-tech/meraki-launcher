@@ -12,9 +12,10 @@ const DEFAULTS = {
   extraEnv: '',            // KEY=VALUE per line
   minimizeOnPlay: true,    // launcher behaviour
   checkUpdates: true,
-  autoUpdate: false,       // install updates for idle, release-based builds automatically
+  autoUpdate: false,
+  ownLauncher: false,      // per build: open the fork's own launcher instead of starting it directly       // install updates for idle, release-based builds automatically
 };
-const GAME_KEYS = ['console', 'renderer', 'resolution', 'fullscreen', 'rayTracing', 'fpsOverlay', 'extraArgs', 'extraEnv'];
+const GAME_KEYS = ['console', 'renderer', 'resolution', 'fullscreen', 'rayTracing', 'fpsOverlay', 'extraArgs', 'extraEnv', 'ownLauncher'];
 
 function effective(global, override) {
   const g = { ...DEFAULTS, ...(global || {}) };
@@ -42,6 +43,7 @@ function parseEnv(text) {
 
 // Does this build start through the standard `victory run <title> --execute` command?
 const usesVictoryCli = (build) => (build.launch && build.launch.args || [])[0] === 'run';
+// extraArgs/console for builds with their own launcher are handled in adapters.js
 
 function apply(build, args, env, s) {
   args = [...args];

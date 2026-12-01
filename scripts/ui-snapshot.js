@@ -17,6 +17,7 @@ const SHOTS = [
   ['downloading', "document.querySelector('main').scrollTop = 900"],
   ['downloads', "document.querySelector('.nav[data-view=downloads]').click()"],
   ['report', "openReport({ kind: 'build', buildId: 'victory', title: 'VIctory runtime stopped: Exited after 12s with code 1' }); document.querySelector('[name=description]').value = 'Black screen then it closes.'"],
+  ['amd-settings', "openBuildSettings(catalog.builds.find(b => b.id === 'victory-amd')); setTimeout(() => { document.querySelector('#ovEnabled').checked = true; document.querySelector('#ovEnabled').dispatchEvent(new Event('change')); document.querySelector('.sheet').scrollTop = 99999 }, 300)"],
   ['consent', 'showConsent()'],
   ['submit', "document.querySelector('.nav[data-view=submit]').click(); const i = document.querySelector('[name=repo]'); i.value = 'https://github.com/ZigZagBoi1/ScarlettPort'; i.dispatchEvent(new Event('blur')); setTimeout(() => document.querySelector('.asset') && document.querySelector('.asset').click(), 300)"],
   ['keys-search', "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true })); document.querySelector('#search').value = 'amd'; document.querySelector('#search').dispatchEvent(new Event('input'))"],

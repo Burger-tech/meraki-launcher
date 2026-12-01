@@ -139,7 +139,7 @@ function dirSize(d) {
 }
 
 // Resolve command, args and env for a build. Throws a user-facing message when something is missing.
-function prepareLaunch(build, inst, gameDir, settings = require('./settings').DEFAULTS) {
+function prepareLaunch(build, inst, gameDir, settings = require('./settings').DEFAULTS, { dryRun = false } = {}) {
   if (!inst) throw new Error('Build is not installed');
   if (!gameDir) throw new Error('Choose your game files folder first');
   const pattern = (build.launch || {})[process.platform];
@@ -153,11 +153,16 @@ function prepareLaunch(build, inst, gameDir, settings = require('./settings').DE
   const env = { ...process.env, MERAKI_GAME_DIR: gameDir, MERAKI_FPS_OVERLAY: '1' };
   for (const [k, v] of Object.entries(build.env || {})) env[k] = sub(v);
   const baseArgs = require('./settings').apply(build, (build.launch.args || []).map(sub), env, settings);
-  const [cmd, args, opts] = scriptCommand(target, baseArgs, build.launch.interpreter);
+  // Forks with their own launcher: hand the same settings to it (config file, env or arguments).
+  const ctx = { build, dir: inst.dir, target, args: baseArgs, env, gameDir, titleExe: vars.titleExe, s: settings, ownLauncher: !!settings.ownLauncher, dryRun };
+  const ad = require('./adapters').apply(ctx);
+  const [cmd, args, opts] = ad.cmd ? [ad.cmd, ad.args, {}] : scriptCommand(target, ctx.args, build.launch.interpreter);
+  const passthrough = ad.notes || [];
+  const cwdOverride = ad.cwd;
   const setupFile = build.setup && build.setup[process.platform];
   const setup = setupFile && !inst.setupDone ? findLaunchTarget(inst.dir, setupFile) : null;
   if (setupFile && !inst.setupDone && !setup) throw new Error(`Setup script ${setupFile} not found`);
-  return { target, cmd, args, opts, env, cwd: path.dirname(target), setup };
+  return { target, cmd, args, opts, env, cwd: cwdOverride || path.dirname(target), setup, passthrough };
 }
 
 // Run a command with stdout/stderr going to a log file (an unread pipe would eventually block the game).

@@ -148,9 +148,20 @@ ipcMain.handle('settings:preview', async (_e, b) => {
   const build = await trusted(b);
   const s = readState();
   const eff = S.effective(s.settings, (s.buildSettings || {})[build.id]);
+  const adapter = require('./adapters').describe(build.id);
+  // With the build installed and a game folder chosen, show the exact launch (dry run: no files written).
+  const inst = s.installed[build.id];
+  if (inst && s.gameDir) {
+    try {
+      const L = B.prepareLaunch(build, inst, s.gameDir, eff, { dryRun: true });
+      const short = (x) => String(x).replace(inst.dir, '<build>').replace(s.gameDir, '<game>');
+      const env = {}; for (const k of Object.keys(L.env)) if (/^(VICTORY_|MERAKI_|SCARLETT_)/.test(k) && process.env[k] !== L.env[k]) env[k] = short(L.env[k]);
+      return { cli: S.usesVictoryCli(build), adapter, command: [path.basename(L.cmd), ...L.args.map(short)].join(' '), env, notes: L.passthrough || [] };
+    } catch {}
+  }
   const args = S.apply(build, (build.launch.args || []).map((a) => a.replace('${titleExe}', '<game exe>')), {}, eff);
   const env = {}; S.apply(build, [], env, eff);
-  return { cli: S.usesVictoryCli(build), command: [(build.launch || {})[process.platform], ...args].join(' '), env };
+  return { cli: S.usesVictoryCli(build), adapter, command: [(build.launch || {})[process.platform], ...args].join(' '), env, notes: [] };
 });
 ipcMain.handle('dialog:folder', async (_e, title) => {
   const r = await dialog.showOpenDialog(win, { title, properties: ['openDirectory', 'createDirectory'] });

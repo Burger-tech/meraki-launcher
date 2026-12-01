@@ -16,6 +16,7 @@ const FIELDS = [
   { section: 'Storage', global: true },
   { key: 'cacheDir', type: 'folder', label: 'Shader cache folder', hint: 'Several GB. Put it on a fast SSD. Empty = each build\'s default.', global: true },
   { key: 'dataDir', type: 'folder', label: 'Save data folder', hint: 'Empty = each build\'s default.', global: true },
+  { key: 'ownLauncher', type: 'toggle', label: "Open this build's own launcher instead", hint: "Off: Meraki writes your settings into the build's launcher and starts the game directly. On: its own window opens with your settings already filled in.", perBuildOnly: 'direct' },
   { section: 'Advanced' },
   { key: 'extraArgs', type: 'text', label: 'Extra launch arguments', placeholder: 'e.g. --strict' },
   { key: 'extraEnv', type: 'area', label: 'Environment variables', placeholder: 'One per line, e.g.\nVICTORY_LOG=debug' },
@@ -26,9 +27,11 @@ const FIELDS = [
 ];
 const SCOPE = { cli: 'Builds using the standard VIctory command', fork: 'Builds that support it (varies by fork)' };
 
-function fieldHtml(f, v, prefix) {
+function fieldHtml(f, v, prefix, adapter) {
   const id = `${prefix}-${f.key}`;
-  const scope = f.scope ? `<span class="scope" title="${SCOPE[f.scope]}">${f.scope === 'cli' ? 'VIctory command' : 'Fork-dependent'}</span>` : '';
+  // For forks whose own launcher gets the settings, label the passed ones accordingly.
+  const passed = adapter && ['direct', 'passthrough'].includes(adapter.kind) && ['console', 'resolution', 'fullscreen', 'rayTracing', 'fpsOverlay'].includes(f.key);
+  const scope = passed ? '<span class="scope pass" title="Written into this build&#39;s own launcher settings where it has an equivalent">Sent to its launcher</span>' : f.scope ? `<span class="scope" title="${SCOPE[f.scope]}">${f.scope === 'cli' ? 'VIctory command' : 'Fork-dependent'}</span>` : '';
   const head = `<div class="f-label"><label for="${id}">${f.label}</label>${scope}</div>${f.hint ? `<div class="f-hint">${f.hint}</div>` : ''}`;
   switch (f.type) {
     case 'seg': return `<div class="field">${head}<div class="seg" role="radiogroup">${f.options.map(([val, lab, sub]) =>
@@ -43,12 +46,13 @@ function fieldHtml(f, v, prefix) {
   return '';
 }
 
-function renderForm(form, values, { prefix, perBuild }) {
+function renderForm(form, values, { prefix, perBuild, adapter }) {
   let html = '', open = false;
   for (const f of FIELDS) {
     if (perBuild && f.global) continue;
+    if (f.perBuildOnly && (!perBuild || !adapter || adapter.kind !== f.perBuildOnly)) continue;
     if (f.section) { if (open) html += '</fieldset>'; html += `<fieldset><legend>${f.section}</legend>`; open = true; continue; }
-    html += fieldHtml(f, values[f.key], prefix);
+    html += fieldHtml(f, values[f.key], prefix, adapter);
   }
   form.innerHTML = html + (open ? '</fieldset>' : '');
 }
@@ -99,7 +103,8 @@ async function openBuildSettings(build) {
   const values = { ...all.global, ...(ov || {}) };
   $('#modalTitle').textContent = build.name;
   $('#ovEnabled').checked = !!(ov && ov.enabled);
-  renderForm($('#buildForm'), values, { prefix: 'b', perBuild: true });
+  const pv0 = await M.previewLaunch(build);
+  renderForm($('#buildForm'), values, { prefix: 'b', perBuild: true, adapter: pv0.adapter });
   syncModal();
   $('#modal').classList.remove('hidden');
   $('#ovEnabled').focus();
@@ -112,7 +117,11 @@ async function syncModal() {
   await M.setBuildSettings(modalBuild.id, { ...readForm($('#buildForm')), enabled: on, draft: true });
   const p = await M.previewLaunch(modalBuild);
   const env = Object.entries(p.env).filter(([k]) => k !== 'MERAKI_FPS_OVERLAY' || p.env[k] === '0').map(([k, v]) => `${k}=${v}`);
-  $('#preview').textContent = p.command + (env.length ? '\n' + env.join('\n') : '') + (p.cli ? '' : '\n(this build uses its own launcher; console profile is chosen there)');
+  const kind = p.adapter && p.adapter.kind;
+  const note = p.notes && p.notes.length ? '\n\nPassed to its launcher: ' + p.notes.join('; ')
+    : kind === 'own-settings' ? '\n\nThis build keeps its own settings in its window; only the game folder is passed where it supports it.'
+    : p.cli ? '' : '\n\nInstall the build and choose your game folder to see exactly what gets passed.';
+  $('#preview').textContent = p.command + (env.length ? '\n' + env.join('\n') : '') + note;
 }
 let modalSnapshot;
 $('#ovEnabled').onchange = syncModal;

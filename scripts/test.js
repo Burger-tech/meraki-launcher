@@ -195,6 +195,36 @@ test('report: redacts home, user, host, email and tokens; fits a URL', () => {
   assert.match(decodeURIComponent(out.url), /labels=build-problem/);
 });
 
+// ---- fork launcher pass-through ----
+test('adapters: ini merge keeps the fork launcher\'s own options', () => {
+  const A = require('../src/adapters');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ad-')); const f = path.join(d, 'victory.ini');
+  fs.writeFileSync(f, 'GameDir=D:\old\r\nQuality=High\r\n# comment\r\nConsole=Auto\r\n');
+  A.mergeKeyValue(f, { GameDir: 'E:\game', Console: 'Series S', Overlay: 'On' });
+  assert.strictEqual(fs.readFileSync(f, 'utf8'), 'GameDir=E:\game\r\nQuality=High\r\n# comment\r\nConsole=Series S\r\nOverlay=On\r\n');
+  A.mergeKeyValue(f, { Quality: 'Low' }, { dryRun: true });
+  assert.ok(fs.readFileSync(f, 'utf8').includes('Quality=High'), 'dry run must not write');
+  fs.rmSync(d, { recursive: true });
+});
+test('adapters: VIctory AMD starts directly unless the user wants its window', () => {
+  const A = require('../src/adapters');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ad-'));
+  const ctx = (own) => ({ build: { id: 'victory-amd' }, target: path.join(d, 'VIctory Launcher.cmd'), args: [], env: {}, gameDir: 'G', s: { ...S.DEFAULTS }, ownLauncher: own, dryRun: true });
+  assert.ok(A.apply(ctx(false)).args.includes('-NoGui'));
+  assert.strictEqual(A.apply(ctx(true)).cmd, undefined);
+  fs.rmSync(d, { recursive: true });
+});
+test('adapters: Vertex gets settings on its command line', () => {
+  const A = require('../src/adapters');
+  const c = { build: { id: 'vertex' }, target: 'x', args: [], env: { VICTORY_OUTPUT: '1920x1080' }, gameDir: 'G', s: { ...S.DEFAULTS, console: 'series-s', cacheDir: 'C' }, ownLauncher: false };
+  A.apply(c);
+  assert.deepStrictEqual(c.args, ['--game', 'G', '--console', 'series-s', '--cache-dir', 'C', '--env', 'VICTORY_OUTPUT=1920x1080', '--start']);
+});
+test('adapters: every adapter targets a build that is in the catalog', () => {
+  const A = require('../src/adapters');
+  for (const id of Object.keys(A.ADAPTERS)) assert.ok(byId(id), id);
+});
+
 // ---- catalog ----
 test('catalog: every build has a launch file for each platform it lists', () => {
   for (const b of catalog.builds) for (const p of b.platforms) assert.ok((b.launch || {})[p], `${b.id} ${p}`);
