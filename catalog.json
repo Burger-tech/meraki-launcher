@@ -100,7 +100,7 @@
         "gpuVendor": "amd"
       },
       "tested": null,
-      "notes": "Opens its own launcher; choose your game folder there the first time."
+      "notes": "Starts directly with your Meraki settings (written into its victory.ini). To use its own window, turn on 'Open this build's own launcher' in its Game settings."
     },
     {
       "id": "foxhound-rtx",
@@ -278,7 +278,7 @@
         "d3d12": true,
         "meshShaders": true
       },
-      "notes": "Asks for your game folder in its own launcher.",
+      "notes": "Your game folder is passed to its launcher automatically.",
       "env": {
         "VICTORY_GAME_DIR": "${gameDir}"
       },
@@ -653,7 +653,7 @@
       },
       "tested": null,
       "prerelease": true,
-      "notes": "Pre-release builds. Other-Launchers has presets for 8 GB VRAM and ray tracing."
+      "notes": "Pre-release builds. Your game folder, console and ray tracing choice are filled into its launcher; press Play there."
     },
     {
       "id": "vertex",
@@ -676,7 +676,8 @@
         "meshShaders": true,
         "minVramGB": 8
       },
-      "tested": null
+      "tested": null,
+      "notes": "Starts directly with your Meraki settings passed to its launcher. Its own window is one switch away in Game settings."
     },
     {
       "id": "nvidia-hybrid",

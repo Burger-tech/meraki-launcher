@@ -1,0 +1,134 @@
+/* =====================================================================================
+   Monochrome theme (v0-style): black surfaces, white text, hairline borders, no glows.
+   GTA VI sunset colours are used only as accents. Loaded after styles.css.
+   ===================================================================================== */
+:root {
+  --night: #0a0a0a; --night2: #0a0a0a;
+  --panel: #0a0a0a; --card: #0f0f0f; --raise: #171717; --hover: #1a1a1a;
+  --line: #1f1f1f; --line2: #2e2e2e;
+  --text: #ededed; --dim: #a1a1a1; --faint: #6b6b6b;
+  --pink: #ff2e88; --coral: #ff7a45; --gold: #ffc857; --teal: #2dd4bf; --sky: #38bdf8; --bad: #f43f5e;
+  --sunset: linear-gradient(90deg, #ffc857, #ff7a45 45%, #ff2e88);
+  --ocean: #ededed;
+  font-family: "Geist", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -0.005em;
+}
+html, body { background: var(--night); }
+.sky { display: none; }
+*, *::before, *::after { text-shadow: none !important; }
+h1 { font-weight: 700; letter-spacing: -0.03em; }
+.hero-text h1 { font-size: 40px; }
+.eyebrow { color: var(--faint); letter-spacing: .12em; }
+.eyebrow::before { content: ""; display: inline-block; width: 14px; height: 2px; border-radius: 2px; background: var(--sunset); vertical-align: middle; margin: -2px 8px 0 0; }
+.label, .group-label { color: var(--faint); }
+
+/* Chrome */
+.titlebar { background: var(--night); backdrop-filter: none; border-bottom: 1px solid var(--line); }
+.logo { filter: none; }
+.brand { letter-spacing: .24em; font-weight: 600; }
+.pill { background: var(--text); color: #0a0a0a; font-weight: 600; box-shadow: none; }
+.side { background: var(--night); border-right: 1px solid var(--line); }
+.nav { border-radius: 8px; font-weight: 500; color: var(--dim); }
+.nav:hover { background: var(--hover); }
+.nav.active { background: var(--raise); color: var(--text); }
+.nav.active::before { width: 2px; left: -12px; background: var(--sunset); }
+.nav.active svg { stroke: var(--text); }
+.count { background: var(--raise); color: var(--dim); border: 1px solid var(--line); }
+.nav.active .count { background: var(--night); color: var(--text); }
+.count.hot { background: transparent; color: var(--gold); border-color: rgba(255, 200, 87, .35); }
+
+/* Buttons */
+.primary { background: var(--text); color: #0a0a0a; border-radius: 8px; font-weight: 600; box-shadow: none !important; letter-spacing: 0; }
+.primary:hover { background: #fff; filter: none; transform: none; }
+.primary:disabled { background: var(--raise); color: var(--faint); }
+.primary.play { background: var(--text); }
+.primary.stop { background: transparent; color: var(--bad); border: 1px solid rgba(244, 63, 94, .5); }
+.primary.stop:hover { background: rgba(244, 63, 94, .08); }
+.ghost { border: 1px solid var(--line2); border-radius: 8px; color: var(--text); font-weight: 500; }
+.ghost:hover { background: var(--hover); border-color: var(--line2); color: var(--text); }
+.ghost.hot { border-color: rgba(255, 200, 87, .45); color: var(--gold); }
+.link { color: var(--dim); text-decoration-color: var(--line2); }
+.filters { background: var(--card); border: 1px solid var(--line); border-radius: 9px; }
+.filter { border-radius: 6px; color: var(--dim); font-weight: 500; }
+.filter.active { background: var(--text); color: #0a0a0a; }
+
+/* Surfaces */
+.card, .stat, .chart-card, .dl-list, .ready-card, .settings fieldset, .settings-extra, .onboard, table, .files, .consent-grid > div, .repo-info, .preview {
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: none; backdrop-filter: none;
+}
+.side-foot { background: transparent; border: 0; padding: 0; }
+.card:hover { transform: none; box-shadow: none; border-color: var(--line2); }
+.card .stripe { display: none; }
+.card.best { border-color: var(--line2); }
+.card.best .stripe { display: block; height: 2px; opacity: 1; background: var(--sunset); }
+.card h3 { font-weight: 650; letter-spacing: -0.015em; }
+.stat.hl { background: var(--card); border-color: var(--line2); }
+.stat.hl .label { color: var(--coral); }
+
+/* Featured: plain panel with an accent rule, no sun or glow */
+.featured { background: var(--card); border: 1px solid var(--line2); box-shadow: none; border-radius: 12px; justify-content: flex-start; min-height: 0; }
+.featured::before { display: none; }
+.featured::after { content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: auto; height: 2px; background: var(--sunset); }
+.featured .tag { background: transparent; color: var(--coral); padding: 0; letter-spacing: .12em; border-radius: 0; }
+.featured h2 { font-weight: 700; letter-spacing: -0.02em; }
+.feat-desc { color: var(--dim); }
+.featured .perf { background: var(--night); }
+.continue { background: var(--card); border: 1px solid var(--line2); }
+.continue .label { color: var(--coral); }
+.ready-card.rec { background: var(--card); border-color: var(--line2); }
+.ready-card.rec .label { color: var(--coral); }
+
+/* Chips, badges, dots */
+.chip { background: var(--card); border: 1px solid var(--line); }
+.chip::before { background: var(--teal); box-shadow: none; }
+.files .dot { box-shadow: none; }
+.files .dot.ok { background: var(--teal); }
+.files-act { color: var(--text); }
+.badge { background: var(--raise); color: var(--dim); border: 1px solid var(--line); font-weight: 500; border-radius: 6px; }
+.badge.tested { background: transparent; color: var(--teal); border-color: rgba(45, 212, 191, .35); }
+.badge.pending { background: transparent; color: var(--gold); border-color: rgba(255, 200, 87, .35); }
+.badge.fit-hi { background: transparent; color: var(--pink); border-color: rgba(255, 46, 136, .35); }
+.badge.fit-mid { background: transparent; color: var(--text); border-color: var(--line2); }
+.badge.fit-lo { background: transparent; color: var(--bad); border-color: rgba(244, 63, 94, .35); }
+.badge.custom { background: transparent; color: var(--coral); border-color: rgba(255, 122, 69, .35); }
+.scope { background: var(--raise); color: var(--dim); border: 1px solid var(--line); }
+.scope.pass { background: transparent; color: var(--coral); border-color: rgba(255, 122, 69, .35); }
+.note { color: var(--gold); opacity: 1; }
+.perf, .reported { background: var(--night); border-color: var(--line); }
+.perf.good, .perf.ok, .perf.low { border-color: var(--line2); }
+
+/* Forms */
+input, textarea, select { background: var(--night); border: 1px solid var(--line2); border-radius: 8px; color: var(--text); }
+input:focus, textarea:focus, select:focus { border-color: var(--dim); box-shadow: none; outline: none; }
+button:focus-visible, input:focus-visible, .seg-opt input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; }
+.seg-opt span { border-color: var(--line2); border-radius: 10px; }
+.seg-opt input:checked + span { border-color: var(--text); background: var(--raise); }
+.switch { background: var(--line2); }
+.switch::after { background: var(--text); }
+.switch:checked { background: var(--text); }
+.switch:checked::after { background: #0a0a0a; }
+.settings legend, .settings-extra legend { color: var(--faint); }
+
+/* Overlays */
+.modal { background: rgba(0, 0, 0, .72); backdrop-filter: none; }
+.sheet { background: var(--night); border: 1px solid var(--line2); border-radius: 14px; box-shadow: none; }
+.sheet > .switch-row { background: var(--card); border-color: var(--line); }
+.menu { background: var(--card); border: 1px solid var(--line2); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); border-radius: 10px; }
+.menu button { border-radius: 6px; }
+.toast { background: var(--card); border: 1px solid var(--line2); border-left: 2px solid var(--coral); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); border-radius: 10px; }
+
+/* Progress and status */
+.dl { background: var(--raise); border-radius: 8px; border: 1px solid var(--line); }
+.dl i { background: var(--sunset); opacity: .9; }
+.dl span { color: var(--text); font-weight: 600; }
+.dl.paused i { background: var(--line2); }
+.onboard li { border-color: var(--line); background: transparent; }
+.onboard li.now { border-color: var(--line2); background: var(--raise); }
+.onboard li.now .ob-n { background: var(--text); color: #0a0a0a; }
+.ob-n, .h-ic, .ck, .ready-dot { background: var(--raise); }
+.onboard li.done .ob-n, .hist.done .h-ic, .pass .ready-dot, li.pass .ck { background: transparent; color: var(--teal); border: 1px solid rgba(45, 212, 191, .4); }
+.warn .ready-dot, li.warn .ck { background: transparent; color: var(--gold); border: 1px solid rgba(255, 200, 87, .4); }
+.fail .ready-dot, li.fail .ck, .hist.failed .h-ic { background: transparent; color: var(--bad); border: 1px solid rgba(244, 63, 94, .4); }
+.chart text { fill: var(--faint); }
+th { color: var(--faint); }
+::-webkit-scrollbar-thumb { background-color: #262626; }
