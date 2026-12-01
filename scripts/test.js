@@ -125,6 +125,22 @@ test('scoring: GPU-family builds only rank up on that family', () => {
   assert.strictEqual(scoreBuild(byId('victory-rdna4'), PCS.rx9070).verdict, 'Best fit');
 });
 
+// ---- readiness ----
+const R = require('../src/readiness');
+test('readiness: strong PC passes, small PC gets fixes and Series S', () => {
+  const big = { platform: 'win32', likelyMeshShaders: true, vramGB: 16, ramGB: 32, swapGB: 27, osBuild: 26200, cpuCores: 8, freeDiskGB: 500, display: { width: 2560, height: 1440 } };
+  assert.ok(R.checks(big).every((c) => c.status === 'pass'));
+  assert.deepStrictEqual([R.recommend(big).console, R.recommend(big).resolution], ['series-x', '2560x1440']);
+  const small = { platform: 'win32', likelyMeshShaders: false, vramGB: 4, ramGB: 16, swapGB: 4, osBuild: 19045, cpuCores: 4, freeDiskGB: 5, display: { width: 1366, height: 768 } };
+  const c = Object.fromEntries(R.checks(small).map((x) => [x.id, x.status]));
+  assert.strictEqual(c.mesh, 'fail'); assert.strictEqual(c.vram, 'fail'); assert.strictEqual(c.pagefile, 'fail'); assert.strictEqual(c.os, 'warn');
+  assert.ok(R.checks(small).filter((x) => x.status !== 'pass').every((x) => x.fix));
+  assert.deepStrictEqual([R.recommend(small).console, R.recommend(small).resolution, R.recommend(small).rayTracing], ['series-s', '1280x720', false]);
+});
+test('readiness: resolution never exceeds the display', () => {
+  assert.strictEqual(R.recommend({ vramGB: 16, ramGB: 32, display: { width: 1920, height: 1080 } }).resolution, '1920x1080');
+});
+
 // ---- catalog ----
 test('catalog: every build has a launch file for each platform it lists', () => {
   for (const b of catalog.builds) for (const p of b.platforms) assert.ok((b.launch || {})[p], `${b.id} ${p}`);

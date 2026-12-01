@@ -20,6 +20,7 @@ function killTree(ch) {
   else ch.kill('SIGTERM');
 }
 
+if (process.env.MERAKI_SMOKE) app.setPath('userData', require('path').join(require('os').tmpdir(), 'meraki-smoke-' + process.pid));
 const USER = app.getPath('userData');
 const BUILDS_DIR = path.join(USER, 'builds');
 const STATE_FILE = path.join(USER, 'state.json');
@@ -28,19 +29,48 @@ const children = new Map(); // build id -> running child process
 let win;
 const send = (ch, d) => { if (win && !win.isDestroyed()) win.webContents.send(ch, d); };
 
+const EMPTY_STATE = () => ({ gameDir: null, installed: {}, playtime: {}, sessions: [] });
 function readState() {
-  try { return JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')); }
-  catch { return { gameDir: null, installed: {}, playtime: {}, sessions: [] }; }
+  let raw;
+  try { raw = fs.readFileSync(STATE_FILE, 'utf8'); } catch { return EMPTY_STATE(); } // first run
+  try { return { ...EMPTY_STATE(), ...JSON.parse(raw) }; }
+  catch {
+    // Keep the unreadable file for recovery instead of silently losing playtime and installs.
+    try { fs.copyFileSync(STATE_FILE, `${STATE_FILE}.corrupt-${Date.now()}`); } catch {}
+    return EMPTY_STATE();
+  }
 }
-function writeState(s) { fs.mkdirSync(USER, { recursive: true }); fs.writeFileSync(STATE_FILE, JSON.stringify(s, null, 2)); }
+// Write to a temp file and rename over the old one, so a crash mid-write can't truncate state.
+function writeState(s) {
+  fs.mkdirSync(USER, { recursive: true });
+  const tmp = `${STATE_FILE}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(s, null, 2));
+  fs.renameSync(tmp, STATE_FILE);
+}
 
 function createWindow() {
+  const b = readState().window || {};
   win = new BrowserWindow({
-    width: 1240, height: 780, minWidth: 960, minHeight: 620,
+    width: b.width || 1240, height: b.height || 780, x: b.x, y: b.y, minWidth: 960, minHeight: 620,
+    show: !process.env.MERAKI_SMOKE,
     backgroundColor: '#0d0618', icon: path.join(__dirname, '..', 'build', 'icon.png'), frame: false, titleBarStyle: 'hidden',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
+  if (b.maximized && !process.env.MERAKI_SMOKE) win.maximize();
+  // MERAKI_SMOKE=1: load hidden, report renderer errors, write state once, then quit (used by CI and local checks).
+  if (process.env.MERAKI_SMOKE) {
+    const errs = [];
+    win.webContents.on('console-message', (_e, level, msg) => { if (level >= 2) errs.push(msg); });
+    win.webContents.on('did-finish-load', () => setTimeout(() => {
+      try { writeState(readState()); } catch (e) { errs.push('state: ' + e.message); }
+      console.log(errs.length ? 'SMOKE FAIL ' + errs.join(' | ') : 'SMOKE OK'); app.exit(errs.length ? 1 : 0);
+    }, 4000));
+  }
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  // Remember size, position and maximized state for next time.
+  win.on('close', () => {
+    try { const s = readState(); s.window = { ...win.getNormalBounds(), maximized: win.isMaximized() }; writeState(s); } catch {}
+  });
 }
 
 // ---------- hardware ----------
@@ -278,7 +308,19 @@ ipcMain.handle('update:apply', async () => {
 });
 autoUpdater.autoDownload = false;
 
+// One launcher at a time: a second start focuses the running window instead.
+if (!app.requestSingleInstanceLock()) { app.quit(); }
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
+
 app.whenReady().then(() => {
+  if (!app.hasSingleInstanceLock()) return;
+  // Saved bounds may be on a monitor that's gone; fall back to the default placement.
+  const sb = readState().window;
+  if (sb && sb.x != null) {
+    const { screen } = require('electron');
+    const onScreen = screen.getAllDisplays().some((d) => { const a = d.workArea; return sb.x < a.x + a.width - 100 && sb.x + 200 > a.x && sb.y >= a.y - 20 && sb.y < a.y + a.height - 100; });
+    if (!onScreen) { const s = readState(); delete s.window.x; delete s.window.y; writeState(s); }
+  }
   createWindow();
   const t = readState().telemetry;
   if (t && t.enabled) T.flush(USER).catch(() => {}); // retry anything queued while offline

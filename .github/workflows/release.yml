@@ -18,6 +18,12 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      - name: Smoke test (hidden window, real main process)
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get install -y xvfb >/dev/null; RUN="xvfb-run -a"; fi
+          MERAKI_SMOKE=1 $RUN npx electron . --no-sandbox 2>&1 | tee smoke.log
+          grep -q "SMOKE OK" smoke.log
       - name: Stamp version
         shell: bash
         run: npm version "0.1.${{ github.run_number }}" --no-git-tag-version --allow-same-version
