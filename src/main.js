@@ -1,17 +1,18 @@
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const https = require('https');
-const { spawn } = require('child_process');
 const si = require('systeminformation');
-const extract = require('extract-zip');
 const { autoUpdater } = require('electron-updater');
 const { loadCatalog, scoreBuild, latestAsset } = require('./catalog');
+const B = require('./builds');
 
 const USER = app.getPath('userData');
 const BUILDS_DIR = path.join(USER, 'builds');
 const STATE_FILE = path.join(USER, 'state.json');
+const LOGS_DIR = path.join(USER, 'logs');
+const children = new Map(); // build id -> running child process
 let win;
+const send = (ch, d) => { if (win && !win.isDestroyed()) win.webContents.send(ch, d); };
 
 function readState() {
   try { return JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')); }
@@ -51,58 +52,10 @@ async function scanHardware() {
   return hwCache;
 }
 
-// ---------- downloads ----------
-function download(url, dest, onProgress, hops = 0) {
-  return new Promise((resolve, reject) => {
-    https.get(url, { headers: { 'User-Agent': 'meraki-launcher' } }, (res) => {
-      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && hops < 5) {
-        res.resume(); return resolve(download(res.headers.location, dest, onProgress, hops + 1));
-      }
-      if (res.statusCode !== 200) return reject(new Error(`HTTP ${res.statusCode}`));
-      const total = +res.headers['content-length'] || 0; let got = 0;
-      const out = fs.createWriteStream(dest);
-      res.on('data', (c) => { got += c.length; onProgress(total ? got / total : -1, got); });
-      res.pipe(out);
-      out.on('finish', () => out.close(resolve));
-      out.on('error', reject);
-    }).on('error', reject);
-  });
-}
-
-function findLaunchTarget(dir, pattern) {
-  const re = new RegExp('^' + pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$', 'i');
-  const stack = [dir];
-  while (stack.length) {
-    const d = stack.pop();
-    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-      const p = path.join(d, e.name);
-      if (e.isDirectory()) stack.push(p); else if (re.test(e.name)) return p;
-    }
-  }
-  return null;
-}
-
-// Title executable named in MicrosoftGame.Config (<Executable Name="...">).
-function titleExe(dir) {
-  try {
-    const xml = fs.readFileSync(path.join(dir, 'MicrosoftGame.Config'), 'utf8');
-    const m = /<Executable\b[^>]*\bName="([^"]+)"/i.exec(xml);
-    const exe = m && path.resolve(dir, m[1]);
-    return exe && exe.startsWith(path.resolve(dir)) && fs.existsSync(exe) ? exe : null;
-  } catch { return null; }
-}
-
-// How to start a file: interpreters for scripts, a shell for .cmd/.bat.
-function scriptCommand(target, args, interpreter) {
-  if (interpreter) return [interpreter, [target, ...args], {}];
-  if (/[.]sh$/i.test(target)) return ['bash', [target, ...args], {}];
-  if (/[.](cmd|bat)$/i.test(target)) return ['cmd.exe', ['/d', '/c', 'call', target, ...args], { windowsVerbatimArguments: false }];
-  return [target, args, {}];
-}
-
 // ---------- IPC ----------
 ipcMain.handle('hw:scan', scanHardware);
 ipcMain.handle('state:get', () => readState());
+ipcMain.handle('logs:dir', () => LOGS_DIR);
 ipcMain.handle('catalog:get', async () => {
   const [cat, hw] = await Promise.all([loadCatalog(path.join(__dirname, '..', 'catalog.json'), USER), scanHardware()]);
   cat.builds = cat.builds.map((b) => ({ ...b, fit: scoreBuild(b, hw) })).sort((a, b) => b.fit.score - a.fit.score);
@@ -113,86 +66,97 @@ ipcMain.handle('game:pick', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'Select your game files folder', properties: ['openDirectory'] });
   if (r.canceled) return null;
   const dir = r.filePaths[0];
-  const has = (f) => fs.existsSync(path.join(dir, f));
-  const check = { config: has('MicrosoftGame.Config'), title: !!titleExe(dir), common: has('common.rpf'), levels: has('levels.rpf'), audio: has('audio.rpf') };
+  const check = B.checkGameDir(dir);
   const s = readState(); s.gameDir = dir; s.gameCheck = check; writeState(s);
   return { dir, check };
 });
 
+const installing = new Set();
 ipcMain.handle('build:install', async (_e, build) => {
-  const asset = await latestAsset(build);
-  const dir = path.join(BUILDS_DIR, build.id, asset.tag);
-  fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, '..', asset.name);
-  await download(asset.url, file, (p) => win.webContents.send('progress', { id: build.id, p }));
-  if (/[.]zip$/i.test(asset.name)) {
-    await extract(file, { dir });
-    fs.rmSync(file, { force: true });
-    // Source zips wrap everything in one <repo>-<sha>/ folder; flatten it.
-    const top = fs.readdirSync(dir);
-    if (top.length === 1 && fs.statSync(path.join(dir, top[0])).isDirectory()) {
-      const inner = path.join(dir, top[0]);
-      for (const f of fs.readdirSync(inner)) fs.renameSync(path.join(inner, f), path.join(dir, f));
-      fs.rmdirSync(inner);
-    }
-  } else {
-    fs.renameSync(file, path.join(dir, asset.name)); // raw binary asset, e.g. victory.exe
-  }
-  if (process.platform !== 'win32') {
-    for (const f of fs.readdirSync(dir)) if (/[.](sh|AppImage)$|^[^.]+$/.test(f)) try { fs.chmodSync(path.join(dir, f), 0o755); } catch {}
-  }
-  const s = readState(); s.installed[build.id] = { tag: asset.tag, dir, at: Date.now(), setupDone: !build.setup }; writeState(s);
-  return s.installed[build.id];
+  if (installing.has(build.id)) throw new Error('Already downloading');
+  if (children.has(build.id)) throw new Error('Close the game before updating');
+  installing.add(build.id);
+  try {
+    const inst = await B.installBuild(build, BUILDS_DIR, (p) => send('progress', { id: build.id, p }));
+    const s = readState(); s.installed[build.id] = inst; if (s.updates) delete s.updates[build.id]; writeState(s);
+    return inst;
+  } finally { installing.delete(build.id); }
 });
 
 ipcMain.handle('build:uninstall', (_e, id) => {
+  if (children.has(id)) throw new Error('Close the game first');
   const s = readState();
-  if (s.installed[id]) fs.rmSync(path.join(BUILDS_DIR, id), { recursive: true, force: true });
+  fs.rmSync(path.join(BUILDS_DIR, id), { recursive: true, force: true, maxRetries: 8, retryDelay: 250 });
   delete s.installed[id]; writeState(s); return true;
 });
 
+// Compare installed versions with the newest releases (runs in the background at startup).
+ipcMain.handle('build:checkUpdates', async (_e, builds) => {
+  const s = readState(); const updates = {};
+  await Promise.all(builds.filter((b) => s.installed[b.id] && !b.source).map(async (b) => {
+    try { const a = await latestAsset(b); if (a.tag !== s.installed[b.id].tag) updates[b.id] = a.tag; } catch {}
+  }));
+  const st = readState(); st.updates = updates; writeState(st);
+  return updates;
+});
+
 ipcMain.handle('build:launch', async (_e, build) => {
+  if (children.has(build.id)) throw new Error('Already running');
   const s = readState();
   const inst = s.installed[build.id];
-  if (!inst) throw new Error('Build is not installed');
-  if (!s.gameDir) throw new Error('Select your game files folder first');
-  const pattern = (build.launch || {})[process.platform];
-  const target = pattern && findLaunchTarget(inst.dir, pattern);
-  if (!target) throw new Error(`No launch target matching ${pattern} for ${process.platform}`);
-  const vars = { gameDir: s.gameDir, titleExe: titleExe(s.gameDir) || '' };
-  const sub = (v) => String(v).replace(/\$\{(\w+)\}/g, (_, k) => vars[k] ?? '');
-  if ((build.launch.args || []).some((a) => a.includes('${titleExe}')) && !vars.titleExe) {
-    throw new Error('No title executable found via MicrosoftGame.Config in your game folder');
-  }
-  const extra = (build.launch.args || []).map(sub);
-  const env = { ...process.env, MERAKI_GAME_DIR: s.gameDir, MERAKI_FPS_OVERLAY: '1' };
-  for (const [k, v] of Object.entries(build.env || {})) env[k] = sub(v);
-  if (build.setup && !inst.setupDone) {
-    const setupFile = build.setup[process.platform];
-    const setupTarget = setupFile && findLaunchTarget(inst.dir, setupFile);
-    if (!setupTarget) throw new Error(`Setup script ${setupFile} not found`);
-    win.webContents.send('running', { id: build.id, running: true, phase: 'setup' });
+  const L = B.prepareLaunch(build, inst, s.gameDir);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const logFile = path.join(LOGS_DIR, `${build.id}-${stamp}.log`);
+  const st0 = readState(); st0.lastLog = { ...(st0.lastLog || {}), [build.id]: logFile }; writeState(st0);
+  if (L.setup) {
+    send('running', { id: build.id, running: true, phase: 'setup' });
+    const [c, a, o] = B.scriptCommand(L.setup, [], null);
     const code = await new Promise((res) => {
-      const [c, a, o] = scriptCommand(setupTarget, [], null);
-      spawn(c, a, { cwd: path.dirname(setupTarget), env, stdio: 'ignore', ...o }).on('exit', res).on('error', () => res(-1));
+      const ch = B.runLogged(c, a, { cwd: path.dirname(L.setup), env: L.env, opts: o, logFile });
+      ch.on('exit', res); ch.on('error', () => res(-1));
     });
-    if (code !== 0) { win.webContents.send('running', { id: build.id, running: false }); throw new Error(`Setup exited with code ${code}`); }
+    if (code !== 0) {
+      send('running', { id: build.id, running: false });
+      throw new Error(`First-time setup failed (code ${code}). Open the log from the build's card.`);
+    }
     const st = readState(); st.installed[build.id].setupDone = true; writeState(st);
   }
-  const [cmd, args, opts] = scriptCommand(target, extra, build.launch.interpreter);
   const started = Date.now();
-  const child = spawn(cmd, args, { cwd: path.dirname(target), env, detached: false, ...opts });
-  win.webContents.send('running', { id: build.id, running: true });
-  child.on('exit', (code) => {
+  const child = B.runLogged(L.cmd, L.args, { cwd: L.cwd, env: L.env, opts: L.opts, logFile });
+  children.set(build.id, child);
+  send('running', { id: build.id, running: true });
+  const finish = (code, err) => {
+    if (!children.has(build.id)) return;
+    children.delete(build.id);
     const secs = Math.round((Date.now() - started) / 1000);
     const st = readState();
     st.playtime[build.id] = (st.playtime[build.id] || 0) + secs;
-    st.sessions.unshift({ id: build.id, tag: inst.tag, start: started, secs, code });
+    st.sessions.unshift({ id: build.id, tag: inst.tag, start: started, secs, code, log: logFile });
     st.sessions = st.sessions.slice(0, 200);
     writeState(st);
-    win.webContents.send('running', { id: build.id, running: false, secs });
-  });
-  child.on('error', (err) => win.webContents.send('running', { id: build.id, running: false, error: err.message }));
+    // Launcher-style builds may hand off to another process and exit 0 quickly; only flag real failures.
+    const crashed = !!err || (code !== 0 && code !== null && secs < 30);
+    send('running', { id: build.id, running: false, secs, code, log: logFile,
+      error: crashed ? (err ? err.message : `Exited after ${secs}s with code ${code}`) : undefined,
+      tail: crashed ? B.tailFile(logFile) : undefined });
+  };
+  child.on('exit', (code) => finish(code));
+  child.on('error', (err) => finish(-1, err));
+  return true;
+});
+
+ipcMain.handle('build:stop', (_e, id) => {
+  const ch = children.get(id); if (!ch) return false;
+  if (process.platform === 'win32') require('child_process').spawn('taskkill', ['/pid', String(ch.pid), '/T', '/F'], { windowsHide: true });
+  else ch.kill('SIGTERM');
+  return true;
+});
+
+// Only paths the launcher owns can be opened.
+ipcMain.handle('open:path', (_e, p) => {
+  const full = path.resolve(String(p));
+  if (!full.startsWith(path.resolve(USER) + path.sep)) return false;
+  if (fs.existsSync(full) && fs.statSync(full).isFile()) shell.showItemInFolder(full); else shell.openPath(full);
   return true;
 });
 
@@ -224,7 +188,7 @@ ipcMain.handle('update:check', async () => {
   return { available: !!latest && latest !== app.getVersion(), latest, current: app.getVersion() };
 });
 ipcMain.handle('update:apply', async () => {
-  autoUpdater.on('download-progress', (p) => win.webContents.send('progress', { id: '__update', p: p.percent / 100 }));
+  autoUpdater.on('download-progress', (p) => send('progress', { id: '__update', p: p.percent / 100 }));
   await autoUpdater.downloadUpdate();
   autoUpdater.quitAndInstall(true, true);
 });

@@ -4,7 +4,8 @@ let state, catalog, running = {};
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtTime = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}h ${m}m` : `${m}m ${s % 60}s`; };
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('hidden'), 4500); }
+function toast(msg, ms = 4500) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('hidden'), ms); }
+const fmtSize = (n) => n > 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 2 ** 20))} MB`;
 
 function showView(view) {
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('hidden', v.id !== 'view-' + view));
@@ -79,14 +80,31 @@ function testedBadge(t) {
   return '<span class="badge">Untested</span>';
 }
 
-function actions(b) {
+const downloading = {};
+function actions(b, compact) {
   const inst = state.installed[b.id];
   const unsupported = b.fit.verdict === 'Unsupported OS';
-  return `<div class="actions" data-id="${esc(b.id)}">
-    ${inst ? `<button class="primary play" data-a="launch" ${running[b.id] ? 'disabled' : ''}>${running[b.id] ? 'Running…' : '▶ Play'}</button>
-              <button class="ghost" data-a="install">Update</button><button class="ghost" data-a="uninstall">Remove</button>`
-           : `<button class="primary" data-a="install" ${unsupported ? 'disabled' : ''}>Download</button>`}
-    <button class="ghost" data-a="repo">Repo</button></div>`;
+  const upd = (state.updates || {})[b.id];
+  if (downloading[b.id] != null) {
+    return `<div class="actions" data-id="${esc(b.id)}"><div class="dl"><i style="width:${Math.max(3, downloading[b.id] * 100)}%"></i><span>${downloading[b.id] < 0 ? 'Downloading…' : `Downloading ${Math.round(downloading[b.id] * 100)}%`}</span></div></div>`;
+  }
+  if (!inst) {
+    return `<div class="actions" data-id="${esc(b.id)}"><button class="primary" data-a="install" ${unsupported ? 'disabled' : ''}>Download</button>
+      ${compact ? '' : '<button class="ghost" data-a="repo">Repo</button>'}</div>`;
+  }
+  const play = running[b.id]
+    ? `<button class="primary stop" data-a="stop">■ Stop</button>`
+    : `<button class="primary play" data-a="launch">▶ Play</button>`;
+  return `<div class="actions" data-id="${esc(b.id)}">${play}
+    ${upd ? `<button class="ghost hot" data-a="install" title="Update to ${esc(upd)}">Update</button>` : ''}
+    ${compact ? '' : `<div class="more"><button class="ghost icon" data-a="menu" aria-label="More actions">⋯</button>
+      <div class="menu hidden">
+        <button data-a="folder">Open folder</button>
+        <button data-a="log" ${(state.lastLog || {})[b.id] ? '' : 'disabled'}>View last log</button>
+        ${upd ? '' : '<button data-a="install">Reinstall</button>'}
+        <button data-a="repo">Repo page</button>
+        <button data-a="uninstall" class="danger">Remove</button>
+      </div></div>`}</div>`;
 }
 
 function renderFeatured(best) {
@@ -94,7 +112,7 @@ function renderFeatured(best) {
   if (!best) { el.innerHTML = ''; return; }
   el.innerHTML = `<span class="tag">Best for your PC</span><h2>${esc(best.name)}</h2>
     <div class="row">${testedBadge(best.tested)}<span class="badge fit-hi">${esc(best.fit.verdict)}</span></div>
-    ${actions(best)}`;
+    ${actions(best, true)}`;
 }
 
 function renderBuilds() {
@@ -118,33 +136,62 @@ function renderBuilds() {
       <p class="desc">${esc(b.description)}</p>
       ${b.fit.reasons.length ? `<ul class="reasons">${b.fit.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
       ${b.notes ? `<div class="note">${esc(b.notes)}</div>` : ''}
-      <div class="meta">${inst ? `<span>Installed ${esc(inst.tag)}</span>` : ''}<span>Played ${fmtTime(state.playtime[b.id] || 0)}</span></div>
+      <div class="meta">${inst ? `<span>Installed ${esc(inst.tag)}${inst.size ? ' · ' + fmtSize(inst.size) : ''}</span>` : ''}${(state.updates || {})[b.id] ? `<span class="upd">${esc(state.updates[b.id])} available</span>` : ''}<span>Played ${fmtTime(state.playtime[b.id] || 0)}</span></div>
       ${actions(b)}</article>`;
   }).join('') || '<div class="empty">No builds match.</div>';
 }
 
+const errText = (err) => err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+const closeMenus = () => document.querySelectorAll('.menu').forEach((m) => m.classList.add('hidden'));
+document.addEventListener('click', (e) => { if (!e.target.closest('.more')) closeMenus(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
+
 async function onAction(e) {
-  const btn = e.target.closest('[data-a]'); if (!btn) return;
-  const b = catalog.builds.find((x) => x.id === btn.parentElement.dataset.id);
+  const btn = e.target.closest('[data-a]'); if (!btn || btn.disabled) return;
+  const id = btn.closest('[data-id]').dataset.id;
+  const b = catalog.builds.find((x) => x.id === id);
+  const a = btn.dataset.a;
+  if (a === 'menu') { const m = btn.nextElementSibling; const open = m.classList.contains('hidden'); closeMenus(); m.classList.toggle('hidden', !open); return; }
+  closeMenus();
   try {
-    if (btn.dataset.a === 'repo') return M.openExternal(`https://github.com/${b.sourceRepo || b.repo}`);
-    if (btn.dataset.a === 'install') { btn.disabled = true; btn.textContent = 'Downloading…'; await M.install(b); toast(`${b.name} installed`); }
-    if (btn.dataset.a === 'uninstall') await M.uninstall(b.id);
-    if (btn.dataset.a === 'launch') { await M.launch(b); running[b.id] = true; }
-  } catch (err) { toast(err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
+    if (a === 'repo') return M.openExternal(`https://github.com/${b.sourceRepo || b.repo}`);
+    if (a === 'folder') return M.openPath(state.installed[id].dir);
+    if (a === 'log') return M.openPath(state.lastLog[id]);
+    if (a === 'stop') { await M.stop(id); return; }
+    if (a === 'uninstall' && !confirm(`Remove ${b.name}? Your playtime is kept.`)) return;
+    if (a === 'install') {
+      downloading[id] = -1; renderBuilds();
+      try { await M.install(b); toast(`${b.name} is ready to play`); } finally { delete downloading[id]; }
+    }
+    if (a === 'uninstall') { await M.uninstall(id); toast(`${b.name} removed`); }
+    if (a === 'launch') {
+      if (!state.gameDir) { toast('Choose your game files folder first'); $('#pickGame').focus(); return; }
+      await M.launch(b); running[id] = true; toast(`Starting ${b.name}…`);
+    }
+  } catch (err) { toast(errText(err), 7000); }
   state = await M.getState(); renderBuilds();
 }
 $('#builds').onclick = onAction;
 $('#featured').onclick = onAction;
 
+let lastPaint = 0;
 M.onProgress(({ id, p }) => {
-  const els = id === '__update' ? [$('#updateBtn')] : document.querySelectorAll(`[data-id="${CSS.escape(id)}"] [data-a="install"]`);
-  if (p >= 0) els.forEach((el) => (el.textContent = `${Math.round(p * 100)}%`));
+  if (id === '__update') { if (p >= 0) $('#updateBtn').textContent = `Updating ${Math.round(p * 100)}%`; return; }
+  downloading[id] = p;
+  const now = Date.now();
+  if (now - lastPaint < 120) return; // repaint at most ~8x/second
+  lastPaint = now;
+  document.querySelectorAll(`[data-id="${CSS.escape(id)}"] .dl`).forEach((el) => {
+    el.querySelector('i').style.width = `${Math.max(3, p * 100)}%`;
+    el.querySelector('span').textContent = p < 0 ? 'Downloading…' : `Downloading ${Math.round(p * 100)}%`;
+  });
 });
-M.onRunning(async ({ id, running: r, secs, error, phase }) => {
+M.onRunning(async ({ id, running: r, secs, error, phase, tail }) => {
   running[id] = r;
-  if (phase === 'setup') toast('Running first-time setup (this builds from source and can take a while)…');
-  else if (error) toast(error); else if (!r && secs != null) toast(`Session ended · ${fmtTime(secs)}`);
+  const name = (catalog.builds.find((b) => b.id === id) || {}).name || id;
+  if (phase === 'setup') toast(`Running ${name}'s first-time setup. This can take a while…`, 8000);
+  else if (error) toast(`${name} stopped: ${error}${tail ? '\n\n' + tail : ''}\n\nOpen ⋯ → View last log for details.`, 12000);
+  else if (!r && secs != null) toast(`${name} session ended · ${fmtTime(secs)}`);
   state = await M.getState(); renderBuilds();
 });
 
@@ -184,6 +231,10 @@ $('#updateBtn').onclick = async () => { $('#updateBtn').textContent = 'Downloadi
   state = await M.getState(); renderGameDir();
   M.scanHardware().then(renderSystem);
   catalog = await M.getCatalog(); renderBuilds();
+  M.checkBuildUpdates(catalog.builds).then(async (u) => {
+    state = await M.getState(); renderBuilds();
+    const n = Object.keys(u).length; if (n) toast(`${n} installed build${n > 1 ? 's have' : ' has'} an update`);
+  }).catch(() => {});
   const u = await M.checkUpdate().catch(() => null);
   if (u) $('#version').textContent = `v${u.current}${u.dev ? ' (dev)' : ''}`;
   if (u && u.available) { const b = $('#updateBtn'); b.textContent = `Update to v${u.latest}`; b.classList.remove('hidden'); }
