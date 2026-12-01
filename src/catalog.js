@@ -55,12 +55,15 @@ function scoreBuild(build, hw) {
   return { score, verdict, reasons };
 }
 
+// Newest published release that carries a matching binary (repos may publish several products).
 async function latestAsset(build, token) {
-  const rel = await getJSON(`https://api.github.com/repos/${build.repo}/releases/latest`, token);
-  const re = new RegExp(build.assetPattern || '\\.zip$', 'i');
-  const asset = (rel.assets || []).find((a) => re.test(a.name));
-  if (asset) return { tag: rel.tag_name, name: asset.name, url: asset.browser_download_url, id: asset.id };
-  throw new Error(`${build.repo} ${rel.tag_name} has no binary matching ${build.assetPattern} yet`);
+  const rels = await getJSON(`https://api.github.com/repos/${build.repo}/releases?per_page=30`, token);
+  const re = new RegExp(build.assetPattern || '[.]zip$', 'i');
+  for (const rel of rels.filter((r) => !r.draft && !r.prerelease)) {
+    const asset = (rel.assets || []).find((a) => re.test(a.name));
+    if (asset) return { tag: rel.tag_name, name: asset.name, url: asset.browser_download_url, id: asset.id };
+  }
+  throw new Error(`${build.repo} has no release with a binary matching ${build.assetPattern} yet`);
 }
 
 module.exports = { getJSON, loadCatalog, scoreBuild, latestAsset };
