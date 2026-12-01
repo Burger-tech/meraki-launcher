@@ -8,7 +8,7 @@ for (const b of c.builds || []) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(b.repo || '')) fail(`${b.id}: bad repo`);
   if (!Array.isArray(b.platforms) || !b.platforms.length) fail(`${b.id}: platforms`);
   for (const p of b.platforms || []) if (!(b.launch || {})[p]) fail(`${b.id}: no launch target for ${p}`);
-  try { new RegExp(b.assetPattern || '.'); } catch { fail(`${b.id}: bad assetPattern`); }
+  try { for (const x of [].concat(typeof b.assetPattern === 'object' ? Object.values(b.assetPattern) : b.assetPattern || '.')) new RegExp(x); } catch { fail(`${b.id}: bad assetPattern`); }
   if (b.tested && !['pass', 'fail'].includes(b.tested.status)) fail(`${b.id}: tested.status`);
 }
 if (bad) process.exit(1); console.log(`catalog ok (${ids.size} builds)`);

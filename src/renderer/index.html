@@ -7,21 +7,26 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <div class="sky" aria-hidden="true"></div>
   <header class="titlebar">
-    <div class="brand"><span class="logo"></span>MERAKI <em>launcher</em></div>
+    <div class="brand"><img src="logo.svg" alt="" class="logo" />MERAKI</div>
     <div class="drag"></div>
     <button id="updateBtn" class="pill hidden">Update available</button>
-    <div class="winctl"><button data-w="min">&#8211;</button><button data-w="max">&#9633;</button><button data-w="close" class="x">&#10005;</button></div>
+    <div class="winctl">
+      <button data-w="min" aria-label="Minimize">&#8211;</button>
+      <button data-w="max" aria-label="Maximize">&#9633;</button>
+      <button data-w="close" class="x" aria-label="Close">&#10005;</button>
+    </div>
   </header>
   <div class="shell">
     <nav class="side">
-      <button class="nav active" data-view="library">Library</button>
-      <button class="nav" data-view="system">My system</button>
-      <button class="nav" data-view="playtime">Playtime</button>
-      <button class="nav" data-view="submit">Submit a build</button>
+      <button class="nav active" data-view="library"><span class="ico">◆</span>Library</button>
+      <button class="nav" data-view="system"><span class="ico">▲</span>My system</button>
+      <button class="nav" data-view="playtime"><span class="ico">●</span>Playtime</button>
+      <button class="nav" data-view="submit"><span class="ico">✚</span>Submit a build</button>
       <div class="side-foot">
         <div class="label">Game files</div>
-        <div id="gameDir" class="mono dim">Not selected</div>
+        <div id="gameDir" class="mono">Not selected</div>
         <button id="pickGame" class="ghost">Choose folder…</button>
         <div id="version" class="dim small"></div>
       </div>
@@ -29,26 +34,40 @@
     <main>
       <section id="view-library" class="view">
         <div class="hero">
-          <div>
-            <h1>Library</h1>
-            <p class="dim">Builds ranked for your hardware. You supply the game files; listings never include game data.</p>
+          <div class="hero-text">
+            <div class="eyebrow">Bring your own files</div>
+            <h1>Pick a build.<br /><span class="grad">Hit the road.</span></h1>
+            <p>Builds are ranked for your hardware. Listings never include game data.</p>
+            <div id="hwChip" class="chip">Scanning hardware…</div>
           </div>
-          <div id="hwChip" class="chip">Scanning hardware…</div>
+          <div id="featured" class="featured"></div>
+        </div>
+        <div class="toolbar">
+          <div class="filters" role="tablist">
+            <button class="filter active" data-f="all">All</button>
+            <button class="filter" data-f="fit">Runs well here</button>
+            <button class="filter" data-f="installed">Installed</button>
+            <button class="filter" data-f="tested">Tested</button>
+          </div>
+          <input id="search" type="search" placeholder="Search builds" />
         </div>
         <div id="builds" class="grid"></div>
       </section>
-      <section id="view-system" class="view hidden"><h1>My system</h1><div id="sys" class="stats"></div></section>
-      <section id="view-playtime" class="view hidden"><h1>Playtime</h1><div id="pt"></div></section>
+      <section id="view-system" class="view hidden"><div class="eyebrow">Hardware scan</div><h1>My system</h1><div id="sys" class="stats"></div></section>
+      <section id="view-playtime" class="view hidden"><div class="eyebrow">Your sessions</div><h1>Playtime</h1><div id="pt"></div></section>
       <section id="view-submit" class="view hidden">
+        <div class="eyebrow">Community</div>
         <h1>Submit a build</h1>
-        <p class="dim">Submissions are reviewed before they're listed. Only runtime/launcher packages; anything containing game data is rejected. Your build appears locally as <span class="badge pending">Pending review</span> until then.</p>
+        <p class="dim">Submissions are reviewed before they're listed. Only runtime and launcher packages; anything containing game data is rejected. Your build appears locally as <span class="badge pending">Pending review</span> until then.</p>
         <form id="submitForm" class="form">
           <label>Name<input name="name" required maxlength="60" /></label>
           <label>GitHub repo (owner/name)<input name="repo" required placeholder="owner/repo" /></label>
           <label>Description<textarea name="description" rows="3" maxlength="300"></textarea></label>
           <label>Release asset pattern (regex)<input name="assetPattern" value="\.zip$" /></label>
-          <label>Windows launch file<input name="win32" placeholder="Runtime.exe" /></label>
-          <label>Linux launch file<input name="linux" placeholder="runtime.AppImage" /></label>
+          <div class="two">
+            <label>Windows launch file<input name="win32" placeholder="Runtime.exe" /></label>
+            <label>Linux launch file<input name="linux" placeholder="runtime.sh" /></label>
+          </div>
           <label class="check"><input type="checkbox" name="nodata" required /> This package contains no game data</label>
           <button class="primary" type="submit">Submit for review</button>
           <div id="submitMsg" class="dim"></div>

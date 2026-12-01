@@ -22,7 +22,7 @@ function writeState(s) { fs.mkdirSync(USER, { recursive: true }); fs.writeFileSy
 function createWindow() {
   win = new BrowserWindow({
     width: 1240, height: 780, minWidth: 960, minHeight: 620,
-    backgroundColor: '#0b0d14', frame: false, titleBarStyle: 'hidden',
+    backgroundColor: '#0d0618', icon: path.join(__dirname, '..', 'build', 'icon.png'), frame: false, titleBarStyle: 'hidden',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));

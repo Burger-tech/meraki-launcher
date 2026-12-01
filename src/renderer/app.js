@@ -23,34 +23,64 @@ function renderGameDir() { $('#gameDir').textContent = state.gameDir || 'Not sel
 
 function fitClass(s) { return s >= 85 ? 'fit-hi' : s >= 60 ? 'fit-mid' : 'fit-lo'; }
 
-function renderBuilds() {
-  const best = catalog.builds.find((b) => b.fit.score > 0);
-  $('#builds').innerHTML = catalog.builds.map((b) => {
-    const inst = state.installed[b.id];
-    const t = b.tested;
-    const testedBadge = t && t.status === 'pass'
-      ? `<span class="badge tested" title="Tested ${esc(t.date)} on ${esc(t.hardware)}${t.fps ? ' · ' + esc(t.fps) + ' fps measured' : ''}">✓ Tested ${esc(t.tag || '')}</span>`
-      : t && t.status === 'fail' ? `<span class="badge fit-lo" title="${esc(t.notes)}">Test failed</span>` : '<span class="badge">Untested</span>';
-    return `<article class="card ${b === best ? 'best' : ''}">
-      <div class="row">${b === best ? '<span class="badge fit-hi">★ Recommended</span>' : ''}${testedBadge}${b.pending ? '<span class="badge pending">Pending review</span>' : ''}${b.source ? '<span class="badge">Source build</span>' : ''}${b.platforms.length === 1 ? `<span class="badge">${b.platforms[0] === 'linux' ? 'Linux' : 'Windows'} only</span>` : ''}</div>
-      <h3>${esc(b.name)}</h3>
-      <div class="dim small">${esc(b.repo)} · ${b.platforms.map(esc).join(', ')}</div>
-      <p class="dim" style="margin:0">${esc(b.description)}</p>
-      <div class="row"><span class="badge ${fitClass(b.fit.score)}">${esc(b.fit.verdict)}</span><span class="dim small">${b.fit.score}/100 fit</span></div>
-      ${b.notes ? `<div class="dim small">${esc(b.notes)}</div>` : ''}
-      <div class="meter"><i style="width:${b.fit.score}%"></i></div>
-      ${b.fit.reasons.length ? `<ul class="reasons">${b.fit.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
-      <div class="dim small">${inst ? `Installed ${esc(inst.tag)} · ` : ''}Played ${fmtTime(state.playtime[b.id] || 0)}</div>
-      <div class="actions" data-id="${esc(b.id)}">
-        ${inst ? `<button class="primary" data-a="launch" ${running[b.id] ? 'disabled' : ''}>${running[b.id] ? 'Running…' : 'Play'}</button>
-                  <button class="ghost" data-a="install">Update</button><button class="ghost" data-a="uninstall">Remove</button>`
-               : `<button class="primary" data-a="install" ${b.fit.score === 0 ? 'disabled' : ''}>Download</button>`}
-        <button class="ghost" data-a="repo">Repo</button>
-      </div></article>`;
-  }).join('');
+let filter = 'all', query = '';
+document.querySelectorAll('.filter').forEach((f) => f.onclick = () => {
+  filter = f.dataset.f;
+  document.querySelectorAll('.filter').forEach((x) => x.classList.toggle('active', x === f));
+  renderBuilds();
+});
+$('#search').oninput = (e) => { query = e.target.value.trim().toLowerCase(); renderBuilds(); };
+
+function testedBadge(t) {
+  if (t && t.status === 'pass') return `<span class="badge tested" title="Tested ${esc(t.date)} on ${esc(t.hardware)}${t.fps ? ' · ' + esc(t.fps) + ' fps measured' : ''}">✓ Tested${t.tag ? ' ' + esc(t.tag) : ''}</span>`;
+  if (t && t.status === 'fail') return `<span class="badge fit-lo" title="${esc(t.notes)}">Test failed</span>`;
+  return '<span class="badge">Untested</span>';
 }
 
-$('#builds').onclick = async (e) => {
+function actions(b) {
+  const inst = state.installed[b.id];
+  const unsupported = b.fit.verdict === 'Unsupported OS';
+  return `<div class="actions" data-id="${esc(b.id)}">
+    ${inst ? `<button class="primary play" data-a="launch" ${running[b.id] ? 'disabled' : ''}>${running[b.id] ? 'Running…' : '▶ Play'}</button>
+              <button class="ghost" data-a="install">Update</button><button class="ghost" data-a="uninstall">Remove</button>`
+           : `<button class="primary" data-a="install" ${unsupported ? 'disabled' : ''}>Download</button>`}
+    <button class="ghost" data-a="repo">Repo</button></div>`;
+}
+
+function renderFeatured(best) {
+  const el = $('#featured');
+  if (!best) { el.innerHTML = ''; return; }
+  el.innerHTML = `<span class="tag">Best for your PC</span><h2>${esc(best.name)}</h2>
+    <div class="row">${testedBadge(best.tested)}<span class="badge fit-hi">${esc(best.fit.verdict)}</span></div>
+    ${actions(best)}`;
+}
+
+function renderBuilds() {
+  const best = catalog.builds.find((b) => b.fit.verdict !== 'Unsupported OS');
+  renderFeatured(best);
+  const list = catalog.builds.filter((b) => {
+    if (filter === 'fit' && !['Best fit', 'Should run'].includes(b.fit.verdict)) return false;
+    if (filter === 'installed' && !state.installed[b.id]) return false;
+    if (filter === 'tested' && !(b.tested && b.tested.status === 'pass')) return false;
+    return !query || `${b.name} ${b.repo} ${b.description}`.toLowerCase().includes(query);
+  });
+  $('#builds').innerHTML = list.map((b) => {
+    const inst = state.installed[b.id];
+    const off = b.fit.verdict === 'Unsupported OS';
+    const os = b.platforms.length > 1 ? 'Windows + Linux' : b.platforms[0] === 'linux' ? 'Linux only' : 'Windows only';
+    return `<article class="card ${b === best ? 'best' : ''} ${off ? 'off' : ''}"><span class="stripe"></span>
+      <div class="card-head"><div><h3>${esc(b.name)}</h3><div class="repo">${esc(b.sourceRepo || b.repo)}</div></div>
+        <span class="badge ${fitClass(b.fit.score)}">${esc(b.fit.verdict)}</span></div>
+      <div class="row">${b === best ? '<span class="badge fit-hi">★ Recommended</span>' : ''}${testedBadge(b.tested)}${b.pending ? '<span class="badge pending">Pending review</span>' : ''}${b.source ? '<span class="badge">Source build</span>' : ''}<span class="badge">${os}</span></div>
+      <p class="desc">${esc(b.description)}</p>
+      ${b.fit.reasons.length ? `<ul class="reasons">${b.fit.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+      ${b.notes ? `<div class="note">${esc(b.notes)}</div>` : ''}
+      <div class="meta">${inst ? `<span>Installed ${esc(inst.tag)}</span>` : ''}<span>Played ${fmtTime(state.playtime[b.id] || 0)}</span></div>
+      ${actions(b)}</article>`;
+  }).join('') || '<div class="empty">No builds match.</div>';
+}
+
+async function onAction(e) {
   const btn = e.target.closest('[data-a]'); if (!btn) return;
   const b = catalog.builds.find((x) => x.id === btn.parentElement.dataset.id);
   try {
@@ -60,11 +90,13 @@ $('#builds').onclick = async (e) => {
     if (btn.dataset.a === 'launch') { await M.launch(b); running[b.id] = true; }
   } catch (err) { toast(err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
   state = await M.getState(); renderBuilds();
-};
+}
+$('#builds').onclick = onAction;
+$('#featured').onclick = onAction;
 
 M.onProgress(({ id, p }) => {
-  const el = id === '__update' ? $('#updateBtn') : document.querySelector(`[data-id="${CSS.escape(id)}"] [data-a="install"]`);
-  if (el && p >= 0) el.textContent = `${Math.round(p * 100)}%`;
+  const els = id === '__update' ? [$('#updateBtn')] : document.querySelectorAll(`[data-id="${CSS.escape(id)}"] [data-a="install"]`);
+  if (p >= 0) els.forEach((el) => (el.textContent = `${Math.round(p * 100)}%`));
 });
 M.onRunning(async ({ id, running: r, secs, error, phase }) => {
   running[id] = r;
@@ -83,7 +115,7 @@ function renderSystem(hw) {
 function renderPlaytime() {
   const name = (id) => (catalog.builds.find((b) => b.id === id) || {}).name || id;
   const total = Object.values(state.playtime).reduce((a, b) => a + b, 0);
-  $('#pt').innerHTML = `<div class="stats"><div class="stat"><span class="label">Total</span><b>${fmtTime(total)}</b></div>
+  $('#pt').innerHTML = `<div class="stats"><div class="stat hl"><span class="label">Total</span><b>${fmtTime(total)}</b></div>
     ${Object.entries(state.playtime).map(([id, s]) => `<div class="stat"><span class="label">${esc(name(id))}</span><b>${fmtTime(s)}</b></div>`).join('')}</div>
     <table><tr><th>Build</th><th>Version</th><th>Started</th><th>Length</th></tr>
     ${state.sessions.slice(0, 50).map((s) => `<tr><td>${esc(name(s.id))}</td><td>${esc(s.tag)}</td><td>${new Date(s.start).toLocaleString()}</td><td>${fmtTime(s.secs)}</td></tr>`).join('') || '<tr><td colspan="4" class="dim">No sessions yet</td></tr>'}</table>`;

@@ -187,6 +187,135 @@
       },
       "tested": null,
       "notes": "Linux only (xmem). Setup builds Mesa, vkd3d-proton and VIctory; the first play prepares about 6 GiB of shaders."
+    },
+    {
+      "id": "scarlettport",
+      "name": "ScarlettPort",
+      "repo": "ZigZagBoi1/ScarlettPort",
+      "description": "Native PC port layer: the title's x64 code runs on your CPU and its RDNA2 GPU code is recompiled for your graphics card. Ships its own launcher.",
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "^ScarlettPort-.*-win64[.]zip$",
+      "launch": {
+        "win32": "ScarlettPort.exe"
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "minVramGB": 8,
+        "d3d12": true,
+        "meshShaders": true
+      },
+      "notes": "Asks for your game folder in its own launcher.",
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "tested": null
+    },
+    {
+      "id": "vi-br-port",
+      "name": "VI-BR-PORT",
+      "repo": "edsuuu/VI-BR-PORT",
+      "description": "Native D3D12 runtime and GFX10-to-DXIL shader recompiler tuned for 8 GB NVIDIA GPUs, with Windows and Linux packages.",
+      "platforms": [
+        "win32",
+        "linux"
+      ],
+      "assetPattern": {
+        "win32": "^VI-BR-PORT-.*-windows-x64[.]zip$",
+        "linux": "^VI-BR-PORT-.*-linux-x64[.]zip$"
+      },
+      "launch": {
+        "win32": "VI-BR-Launcher.exe",
+        "linux": "VI-BR-Launcher"
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "minVramGB": 8,
+        "d3d12": true,
+        "meshShaders": true,
+        "gpuVendor": "nvidia"
+      },
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "tested": null
+    },
+    {
+      "id": "victory-lite",
+      "name": "VIctory Lite",
+      "repo": "didgori-1121/VIctory-Lite",
+      "description": "Low-memory VIctory fork tuned for 16 GB RAM and 6 GB NVIDIA cards (RTX 2060 class).",
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "^VIctory-Lite-.*[.]zip$",
+      "setup": {
+        "win32": "Setup-Lite.cmd"
+      },
+      "launch": {
+        "win32": "Play-Lite.cmd"
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "minVramGB": 6,
+        "d3d12": true,
+        "meshShaders": true,
+        "gpuVendor": "nvidia"
+      },
+      "notes": "Best pick for lower-end NVIDIA PCs. Runs its setup once before the first play.",
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "tested": null
+    },
+    {
+      "id": "el1xr",
+      "name": "El1xr",
+      "repo": "kylepelham/El1xr",
+      "description": "Open-world build reported by its author at about 24 fps at 1440p over 30 minutes with no crashes on an RTX 5090.",
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "^El1xr-.*-win64[.]zip$",
+      "launch": {
+        "win32": "play.cmd"
+      },
+      "requirements": {
+        "minRamGB": 32,
+        "minVramGB": 16,
+        "d3d12": true,
+        "meshShaders": true,
+        "gpuVendor": "nvidia"
+      },
+      "notes": "High-end NVIDIA only.",
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "tested": null
+    },
+    {
+      "id": "victory-hydra",
+      "name": "VIctory Hydra",
+      "repo": "ToLIManl/VIctory-Hydra",
+      "description": "Unified runtime combining fixes from several VIctory forks (fxceless, Vice-Tay, Neptune and others), with a 4 GB VRAM mode.",
+      "platforms": [
+        "win32"
+      ],
+      "assetPattern": "^VIctory-Hydra-.*-win-x64[.]zip$",
+      "launch": {
+        "win32": "Play-VIctory.cmd"
+      },
+      "requirements": {
+        "minRamGB": 16,
+        "minVramGB": 4,
+        "d3d12": true,
+        "meshShaders": true
+      },
+      "env": {
+        "VICTORY_GAME_DIR": "${gameDir}"
+      },
+      "tested": null
     }
   ]
 }
