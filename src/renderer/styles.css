@@ -271,3 +271,17 @@ select option { background: #1c0d30; }
 .asset { font-size: 12px; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--line2); color: var(--text); }
 .asset span { color: var(--dim); margin-left: 4px; }
 .asset:hover { border-color: var(--teal); } .asset.on { border-color: var(--pink); background: rgba(255, 46, 136, .14); }
+
+/* First-run guide */
+.onboard { margin-bottom: 18px; padding: 16px 18px; border-radius: 18px; background: var(--card); border: 1px solid rgba(63, 240, 224, .25); }
+.ob-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.onboard ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 1100px) { .onboard ol { grid-template-columns: 1fr; } }
+.onboard li { display: flex; gap: 12px; padding: 12px; border-radius: 14px; border: 1px solid var(--line); opacity: .6; }
+.onboard li.now { opacity: 1; border-color: var(--teal); background: rgba(63, 240, 224, .06); }
+.onboard li.done { opacity: .85; }
+.ob-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: rgba(255, 255, 255, .08); }
+.onboard li.now .ob-n { background: var(--ocean); color: #08101a; }
+.onboard li.done .ob-n { background: rgba(63, 240, 224, .16); color: var(--teal); }
+.onboard li b { display: block; margin-bottom: 2px; }
+.primary.sm { padding: 7px 14px; font-size: 13px; margin-top: 8px; }

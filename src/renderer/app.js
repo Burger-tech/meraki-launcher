@@ -143,6 +143,7 @@ function renderBuilds() {
   const best = pick && pick.build;
   renderFeatured(pick);
   renderSidebar();
+  renderOnboarding(pick && pick.build);
   const list = catalog.builds.filter((b) => {
     if (filter === 'fit' && !['Best fit', 'Should run'].includes(b.fit.verdict)) return false;
     if (filter === 'installed' && !state.installed[b.id]) return false;
@@ -390,3 +391,29 @@ async function renderReadiness() {
     if (/\.exe$/i.test(b.dataset.name) && !form.querySelector('[name=win32]').value) form.querySelector('[name=win32]').value = b.dataset.name;
   });
 })();
+
+// ----- First-run guide: folder -> download -> play. Hidden once all three are done. -----
+function renderOnboarding(rec) {
+  const el = $('#onboard');
+  const hasDir = !!state.gameDir;
+  const installedIds = Object.keys(state.installed);
+  const played = (state.sessions || []).some((s) => s.kind !== 'benchmark');
+  if (hasDir && installedIds.length && played) { el.innerHTML = ''; return; }
+  const target = installedIds.length ? catalog.builds.find((b) => b.id === installedIds[0]) : rec;
+  const steps = [
+    { done: hasDir, title: 'Choose your game files', body: 'Point the launcher at your own copy of the game.', btn: 'Choose folder', act: 'folder' },
+    { done: installedIds.length > 0, title: 'Download a build', body: rec ? `We suggest ${esc(rec.name)} for your PC.` : 'Pick one from the library below.', btn: rec ? `Download ${esc(rec.name)}` : '', act: 'download' },
+    { done: played, title: 'Play', body: 'Your playtime and frame rate are tracked automatically.', btn: target ? `Play ${esc(target.name)}` : '', act: 'play' },
+  ];
+  const current = steps.findIndex((s) => !s.done);
+  el.innerHTML = `<div class="onboard"><div class="ob-head"><b>Get started</b><span class="dim small">${steps.filter((s) => s.done).length} of 3 done</span></div>
+    <ol>${steps.map((s, i) => `<li class="${s.done ? 'done' : i === current ? 'now' : ''}"><span class="ob-n">${s.done ? '✓' : i + 1}</span>
+      <div><b>${s.title}</b><div class="dim small">${s.body}</div>
+      ${i === current && s.btn ? `<button class="primary sm" data-ob="${s.act}">${s.btn}</button>` : ''}</div></li>`).join('')}</ol></div>`;
+  el.onclick = (e) => {
+    const b = e.target.closest('[data-ob]'); if (!b) return;
+    if (b.dataset.ob === 'folder') $('#pickGame').click();
+    else if (b.dataset.ob === 'download' && rec) document.querySelector(`#builds [data-id="${CSS.escape(rec.id)}"] [data-a="install"]`)?.click();
+    else if (b.dataset.ob === 'play' && target) document.querySelector(`#builds [data-id="${CSS.escape(target.id)}"] [data-a="launch"]`)?.click();
+  };
+}

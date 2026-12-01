@@ -8,7 +8,7 @@ const out = path.resolve(process.argv[2] || 'snapshots');
 const SHOTS = [
   ['library', ''],
   ['library-scrolled', "document.querySelector('main').scrollTop = 520"],
-  ['card-menu', "document.querySelector('.card [data-a=menu]').click()"],
+  ['card-menu', "document.querySelector('.card [data-a=menu]')?.click()"],
   ['playtime', "document.querySelector('.nav[data-view=playtime]').click()"],
   ['settings', "document.querySelector('.nav[data-view=settings]').click()"],
   ['build-settings', "openBuildSettings(catalog.builds.find(b => b.id === 'victory-hydra'))"],

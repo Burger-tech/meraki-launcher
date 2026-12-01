@@ -19,6 +19,7 @@ const state = {
     'victory-hydra': { medianFps: 18.2, lowFps: 14.0, medianMs: 54.9, at: now, tag: 'stage15', console: 'series-s', renderer: 'hardware' } },
   buildSettings: { 'victory-hydra': { enabled: true, console: 'series-s' } }, lastLog: { victory: 'x' },
 };
+if (process.env.MOCK_FRESH === '1') Object.assign(state, { gameDir: null, gameCheck: null, installed: {}, playtime: {}, sessions: [], perf: {}, updates: {}, buildSettings: {}, lastLog: {} });
 const ok = async (v) => v;
 contextBridge.exposeInMainWorld('meraki', {
   scanHardware: () => ok(hw),
