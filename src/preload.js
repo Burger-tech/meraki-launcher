@@ -24,7 +24,7 @@ contextBridge.exposeInMainWorld('meraki', {
   checkBuildUpdates: call('build:checkUpdates'),
   openPath: call('open:path'),
   logsDir: call('logs:dir'),
-  platform: process.platform,
+  platform: navigator.userAgent.includes('Windows') ? 'win32' : navigator.userAgent.includes('Mac') ? 'darwin' : 'linux',
   getSettings: call('settings:get'),
   setSettings: call('settings:set'),
   resetSettings: call('settings:reset'),

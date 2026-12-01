@@ -54,9 +54,13 @@ function createWindow() {
     width: b.width || 1240, height: b.height || 780, x: b.x, y: b.y, minWidth: 960, minHeight: 620,
     show: !process.env.MERAKI_SMOKE,
     backgroundColor: '#0d0618', icon: path.join(__dirname, '..', 'build', 'icon.png'), frame: false, titleBarStyle: 'hidden',
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false },
   });
   if (b.maximized && !process.env.MERAKI_SMOKE) win.maximize();
+  // The window only ever shows the bundled page: links open in the browser, everything else is refused.
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.webContents.session.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   // MERAKI_SMOKE=1: load hidden, report renderer errors, write state once, then quit (used by CI and local checks).
   if (process.env.MERAKI_SMOKE) {
     const errs = [];
@@ -140,7 +144,8 @@ ipcMain.handle('settings:build', (_e, id, override) => {
   writeState(s); return s.buildSettings[id] || null;
 });
 // Preview of the exact command a build will run with the current settings.
-ipcMain.handle('settings:preview', (_e, build) => {
+ipcMain.handle('settings:preview', async (_e, b) => {
+  const build = await trusted(b);
   const s = readState();
   const eff = S.effective(s.settings, (s.buildSettings || {})[build.id]);
   const args = S.apply(build, (build.launch.args || []).map((a) => a.replace('${titleExe}', '<game exe>')), {}, eff);
@@ -151,8 +156,23 @@ ipcMain.handle('dialog:folder', async (_e, title) => {
   const r = await dialog.showOpenDialog(win, { title, properties: ['openDirectory', 'createDirectory'] });
   return r.canceled ? null : r.filePaths[0];
 });
+// The renderer only names builds by id; launch commands, repos and patterns always come from the
+// catalog loaded here, so a compromised page can't make the launcher run something else.
+let catalogById = new Map();
+async function loadTrustedCatalog() {
+  const cat = await loadCatalog(path.join(__dirname, '..', 'catalog.json'), USER);
+  catalogById = new Map(cat.builds.map((b) => [b.id, b]));
+  return cat;
+}
+async function trusted(b) {
+  const id = typeof b === 'string' ? b : b && b.id;
+  if (!catalogById.size) await loadTrustedCatalog();
+  const build = catalogById.get(id);
+  if (!build) throw new Error('Unknown build');
+  return build;
+}
 ipcMain.handle('catalog:get', async () => {
-  const [cat, hw] = await Promise.all([loadCatalog(path.join(__dirname, '..', 'catalog.json'), USER), scanHardware()]);
+  const [cat, hw] = await Promise.all([loadTrustedCatalog(), scanHardware()]);
   cat.builds = cat.builds.map((b) => ({ ...b, fit: scoreBuild(b, hw) })).sort((a, b) => b.fit.rank - a.fit.rank);
   return cat;
 });
@@ -177,7 +197,8 @@ dm.on('installed', (build, inst) => {
 let saveHist;
 dm.on('change', () => { clearTimeout(saveHist); saveHist = setTimeout(() => { const s = readState(); s.downloads = dm.history; writeState(s); }, 500); });
 
-ipcMain.handle('build:install', async (_e, build) => {
+ipcMain.handle('build:install', async (_e, b) => {
+  const build = await trusted(b);
   if (children.has(build.id)) throw new Error('Close the game before updating');
   return dm.enqueue(build, readState().installed[build.id] ? 'update' : 'install');
 });
@@ -217,10 +238,14 @@ async function checkUpdates(builds) {
   }
   return updates;
 }
-ipcMain.handle('build:checkUpdates', (_e, builds) => checkUpdates(builds));
+ipcMain.handle('build:checkUpdates', async (_e, builds) => {
+  if (!catalogById.size) await loadTrustedCatalog();
+  return checkUpdates((builds || []).map((x) => catalogById.get(x && x.id)).filter(Boolean));
+});
 setInterval(() => { if (lastCatalog.length && S.effective(readState().settings).checkUpdates) checkUpdates().catch(() => {}); }, 30 * 60 * 1000);
 
-ipcMain.handle('build:launch', async (_e, build, opts = {}) => {
+ipcMain.handle('build:launch', async (_e, b, opts = {}) => {
+  const build = await trusted(b);
   const bench = Math.max(0, Math.min(600, Number(opts.benchmarkSecs) || 0));
   if (children.has(build.id)) throw new Error('Already running');
   const s = readState();

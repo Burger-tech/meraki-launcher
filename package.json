@@ -1,8 +1,8 @@
 {
   "name": "meraki-launcher",
   "productName": "Meraki Launcher",
-  "version": "0.1.0",
-  "description": "Bring-your-own-files launcher for Meraki runtime builds (Windows and Linux).",
+  "version": "1.0.0",
+  "description": "Bring-your-own-files launcher for Meraki-compatible runtime builds on Windows and Linux.",
   "main": "src/main.js",
   "author": "Burger-tech",
   "license": "MIT",
@@ -72,5 +72,6 @@
         "xdg-utils"
       ]
     }
-  }
+  },
+  "homepage": "https://github.com/Burger-tech/meraki-launcher"
 }
