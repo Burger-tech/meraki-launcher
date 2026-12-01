@@ -275,6 +275,19 @@ ipcMain.handle('open:path', (_e, p) => {
 });
 
 // Submissions go to a reviewed GitHub issue; the local copy shows as "pending review".
+// Look up a repo's newest releases for the submit form (public GitHub API, no auth).
+ipcMain.handle('repo:lookup', async (_e, repo) => {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return { error: 'Use the form owner/name' };
+  const { getJSON } = require('./catalog');
+  try {
+    const meta = await getJSON(`https://api.github.com/repos/${repo}`);
+    const rels = await getJSON(`https://api.github.com/repos/${repo}/releases?per_page=5`);
+    const rel = rels.find((r) => !r.draft) || null;
+    return { name: meta.name, description: meta.description, stars: meta.stargazers_count, archived: meta.archived,
+      release: rel && { tag: rel.tag_name, prerelease: rel.prerelease, assets: rel.assets.map((a) => ({ name: a.name, size: a.size })) } };
+  } catch (e) { return { error: /404/.test(e.message) ? 'Repo not found, or it is private' : 'Could not reach GitHub' }; }
+});
+
 ipcMain.handle('build:submit', (_e, sub) => {
   if (!/^[\w.-]+\/[\w.-]+$/.test(sub.repo)) throw new Error('Repo must look like owner/name');
   const entry = {

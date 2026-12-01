@@ -263,3 +263,11 @@ select option { background: #1c0d30; }
 .rec-sub { color: var(--dim); font-size: 13px; }
 .ready-card.rec p { margin: 4px 0; }
 .ready-card.rec .primary { align-self: flex-start; margin-top: 4px; }
+
+/* Submit: repo lookup */
+.repo-info { margin-top: -4px; padding: 12px 14px; border-radius: 12px; background: rgba(13, 6, 24, .5); border: 1px solid var(--line); font-size: 13px; display: flex; flex-direction: column; gap: 8px; }
+.repo-info .bad { color: var(--bad); } .repo-info .warn { color: var(--gold); }
+.assets { display: flex; flex-wrap: wrap; gap: 6px; }
+.asset { font-size: 12px; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--line2); color: var(--text); }
+.asset span { color: var(--dim); margin-left: 4px; }
+.asset:hover { border-color: var(--teal); } .asset.on { border-color: var(--pink); background: rgba(255, 46, 136, .14); }

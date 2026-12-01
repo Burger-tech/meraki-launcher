@@ -106,7 +106,8 @@
         <p class="dim">Submissions are reviewed before they're listed. Only runtime and launcher packages; anything containing game data is rejected. Your build appears locally as <span class="badge pending">Pending review</span> until then.</p>
         <form id="submitForm" class="form">
           <label>Name<input name="name" required maxlength="60" /></label>
-          <label>GitHub repo (owner/name)<input name="repo" required placeholder="owner/repo" /></label>
+          <label>GitHub repo (owner/name or link)<input name="repo" required placeholder="owner/repo" autocomplete="off" spellcheck="false" /></label>
+          <div id="repoInfo" class="repo-info hidden" aria-live="polite"></div>
           <label>Description<textarea name="description" rows="3" maxlength="300"></textarea></label>
           <label>Release asset pattern (regex)<input name="assetPattern" value="\.zip$" /></label>
           <div class="two">

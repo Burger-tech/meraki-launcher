@@ -346,3 +346,47 @@ async function renderReadiness() {
     toast('Recommended settings applied. Change them any time in Game settings.');
   };
 }
+
+// ----- Submit form: live repo lookup -----
+(() => {
+  const form = $('#submitForm'), box = $('#repoInfo');
+  const input = form.querySelector('[name=repo]');
+  let timer, seq = 0;
+  const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // Turn "Name-1.2.3-win64.zip" into a version-agnostic pattern like ^Name-.*-win64\.zip$
+  const toPattern = (name) => {
+    let p = escRe(name);
+    const dotted = p.replace(/v?\d+(?:\\.\d+)+[\w.-]*?(?=[-_.](?:win|linux|x64|amd64)|\\.(?:zip|exe|tar)|$)/i, '.*');
+    // No dotted version: treat a trailing number like "build6" or "-17" before the extension as the version.
+    p = dotted !== p ? dotted : p.replace(/(?<![0-9])(?<!x|win|amd|arm|x86_)(build|b|r|v)?\d+(?=\\.(?:zip|exe|7z|tar\\.gz)$)/i, '.*');
+    return '^' + p + '$';
+  };
+  const fmt = (n) => n > 2 ** 20 ? `${(n / 2 ** 20).toFixed(0)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+
+  async function look() {
+    let repo = input.value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$|\/$/g, '').split('/').slice(0, 2).join('/');
+    if (repo !== input.value.trim() && /^[\w.-]+\/[\w.-]+$/.test(repo)) input.value = repo;
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { box.classList.add('hidden'); return; }
+    const my = ++seq;
+    box.classList.remove('hidden'); box.innerHTML = '<span class="dim">Looking up…</span>';
+    const r = await M.lookupRepo(repo);
+    if (my !== seq) return;
+    if (r.error) { box.innerHTML = `<span class="bad">✕ ${esc(r.error)}</span>`; return; }
+    const nameEl = form.querySelector('[name=name]'), descEl = form.querySelector('[name=description]');
+    if (!nameEl.value) nameEl.value = r.name || '';
+    if (!descEl.value && r.description) descEl.value = r.description.slice(0, 300);
+    if (!r.release) { box.innerHTML = `<span class="warn">! ${esc(repo)} has no releases. The launcher can only list builds that publish one.</span>`; return; }
+    const assets = r.release.assets;
+    box.innerHTML = `<div><b>${esc(r.release.tag)}</b>${r.release.prerelease ? ' <span class="badge pending">Pre-release</span>' : ''}${r.archived ? ' <span class="badge fit-lo">Archived</span>' : ''}
+      <span class="dim small"> · ★ ${r.stars} · pick the file players should download:</span></div>
+      <div class="assets">${assets.length ? assets.map((a) => `<button type="button" class="asset" data-name="${esc(a.name)}">${esc(a.name)} <span>${fmt(a.size)}</span></button>`).join('') : '<span class="warn">This release has no files attached.</span>'}</div>`;
+  }
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(look, 500); });
+  input.addEventListener('blur', () => { clearTimeout(timer); look(); });
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('.asset'); if (!b) return;
+    box.querySelectorAll('.asset').forEach((x) => x.classList.toggle('on', x === b));
+    form.querySelector('[name=assetPattern]').value = toPattern(b.dataset.name);
+    if (/\.exe$/i.test(b.dataset.name) && !form.querySelector('[name=win32]').value) form.querySelector('[name=win32]').value = b.dataset.name;
+  });
+})();
