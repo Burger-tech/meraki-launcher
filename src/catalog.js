@@ -38,23 +38,30 @@ async function loadCatalog(bundledPath, userDir) {
 }
 
 // Score 0-100 for how well a build fits this machine.
+// Fit score 0-100. Generic builds that meet every requirement land at 90 ("Should run");
+// "Best fit" needs something extra: tuned for this GPU vendor, or a passing test.
 function scoreBuild(build, hw) {
   const r = build.requirements || {};
   const reasons = [];
-  let score = 100;
+  let score = 90;
   if (!build.platforms.includes(process.platform)) {
     return { score: 0, verdict: 'Unsupported OS', reasons: [`Needs ${build.platforms.join('/')}`] };
   }
-  if (build.source) reasons.push('Builds from source on first run (needs its toolchain)');
-  if (r.minRamGB && hw.ramGB < r.minRamGB) { score -= 40; reasons.push(`RAM ${hw.ramGB} GB < ${r.minRamGB} GB`); }
-  if (r.minVramGB && hw.vramGB < r.minVramGB) { score -= 30; reasons.push(`VRAM ${hw.vramGB} GB < ${r.minVramGB} GB`); }
-  if (r.meshShaders && !hw.likelyMeshShaders) { score -= 30; reasons.push('GPU may lack mesh shaders / SM 6.6'); }
+  if (build.source) { score -= 5; reasons.push('Builds from source on first run (needs its toolchain)'); }
+  if (r.minRamGB && hw.ramGB < r.minRamGB) { score -= 40; reasons.push(`Needs ${r.minRamGB} GB RAM (you have ${hw.ramGB} GB)`); }
+  if (r.minVramGB && hw.vramGB < r.minVramGB) { score -= 30; reasons.push(`Needs ${r.minVramGB} GB VRAM (you have ${hw.vramGB} GB)`); }
+  if (r.meshShaders && !hw.likelyMeshShaders) { score -= 30; reasons.push('Your GPU may lack mesh shaders (Shader Model 6.6)'); }
+  if (r.meshShaders === false && !hw.likelyMeshShaders) { score += 10; reasons.push('Made for GPUs without mesh shaders, like yours'); }
+  if (r.meshShaders === false && hw.likelyMeshShaders) { score -= 15; reasons.push('Made for older GPUs; yours can run the standard builds'); }
   if (r.gpuVendor && hw.gpuVendor !== r.gpuVendor) { score -= 35; reasons.push(`Tuned for ${r.gpuVendor.toUpperCase()} GPUs`); }
-  if (r.gpuVendor && hw.gpuVendor === r.gpuVendor) reasons.push(`Tuned for your ${r.gpuVendor.toUpperCase()} GPU`);
-  if (hw.cpuCores < 6) { score -= 10; reasons.push(`${hw.cpuCores} CPU cores`); }
-  if (build.tested && build.tested.status === 'pass') score += 5;
+  if (r.gpuVendor && hw.gpuVendor === r.gpuVendor) { score += 10; reasons.push(`Tuned for your ${r.gpuVendor.toUpperCase()} GPU`); }
+  // A build aimed at small cards leaves performance on the table on a big one.
+  if (r.minVramGB && r.minVramGB <= 6 && hw.vramGB >= 12) { score -= 8; reasons.push('Aimed at lower-end PCs'); }
+  if (hw.cpuCores < 6) { score -= 10; reasons.push(`Only ${hw.cpuCores} CPU cores`); }
+  if (build.tested && build.tested.status === 'pass') { score += 8; reasons.push('Passed testing'); }
+  if (build.tested && build.tested.status === 'fail') { score -= 20; }
   score = Math.max(0, Math.min(100, score));
-  const verdict = score >= 85 ? 'Best fit' : score >= 60 ? 'Should run' : score >= 30 ? 'Marginal' : 'Not recommended';
+  const verdict = score >= 95 ? 'Best fit' : score >= 75 ? 'Should run' : score >= 45 ? 'Marginal' : 'Not recommended';
   return { score, verdict, reasons };
 }
 

@@ -66,6 +66,9 @@ $('#checkUpdate').onclick = async () => {
 function fitClass(s) { return s >= 85 ? 'fit-hi' : s >= 60 ? 'fit-mid' : 'fit-lo'; }
 
 let filter = 'all', query = '';
+let sortBy = (() => { try { return localStorage.getItem('sort') || 'fit'; } catch { return 'fit'; } })();
+$('#sort').value = sortBy;
+$('#sort').onchange = (e) => { sortBy = e.target.value; try { localStorage.setItem('sort', sortBy); } catch {} renderBuilds(); };
 function setFilter(f) {
   filter = f;
   document.querySelectorAll('.filter').forEach((x) => x.classList.toggle('active', x.dataset.f === f));
@@ -146,6 +149,11 @@ function renderBuilds() {
     if (filter === 'tested' && !(b.tested && b.tested.status === 'pass')) return false;
     return !query || `${b.name} ${b.repo} ${b.description}`.toLowerCase().includes(query);
   });
+  const fps = (b) => ((state.perf || {})[b.id] || {}).medianFps || 0;
+  const played = (b) => state.playtime[b.id] || 0;
+  const sorters = { fit: (a, b) => b.fit.score - a.fit.score, fps: (a, b) => fps(b) - fps(a) || b.fit.score - a.fit.score,
+    played: (a, b) => played(b) - played(a) || b.fit.score - a.fit.score, name: (a, b) => a.name.localeCompare(b.name) };
+  list.sort(sorters[sortBy] || sorters.fit);
   $('#builds').innerHTML = list.map((b) => {
     const inst = state.installed[b.id];
     const off = b.fit.verdict === 'Unsupported OS';
